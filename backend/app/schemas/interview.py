@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
@@ -18,6 +19,7 @@ class InterviewSummary(BaseModel):
     difficulty: Difficulty
     duration: int
     status: Status
+    resume_id: str | None = None
     overall: float | None = None
     created_at: datetime
     completed_at: datetime | None = None
@@ -30,3 +32,11 @@ class Dashboard(BaseModel):
     average_score: float | None
     recent: list[InterviewSummary]
     trend: list[InterviewSummary]
+
+
+class InterviewCreate(BaseModel):
+    role: Role
+    level: Level
+    difficulty: Difficulty
+    duration: Literal[10, 15, 20, 30, 45]
+    resume_id: UUID | None = None

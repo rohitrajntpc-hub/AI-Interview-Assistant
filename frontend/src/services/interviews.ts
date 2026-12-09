@@ -9,6 +9,7 @@ export type Interview = {
   difficulty: typeof difficulties[number]
   duration: number
   status: 'ready' | 'active' | 'completed'
+  resume_id: string | null
   overall: number | null
   created_at: string
   completed_at: string | null

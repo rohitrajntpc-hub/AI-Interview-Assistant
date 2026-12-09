@@ -121,3 +121,14 @@ input, select, textarea { width: 100%; color: var(--ink); background: var(--surf
 @media (max-width: 1110px) { .dashboard-columns { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .stat-grid, .filters, .report-filters { grid-template-columns: repeat(2,minmax(0,1fr)); } .account-grid { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .hero-art { display: none; } .stat dt { align-items: flex-start; flex-direction: column; } .filters { grid-template-columns: 1fr; } .interview-actions { flex-basis: 100%; } }
+
+.setup-grid { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 18px; align-items: start; }
+.setup-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.setup-grid label > span { display: flex; align-items: center; gap: 7px; }
+.resume-list { padding: 0; margin: 10px 0 0; list-style: none; overflow-wrap: anywhere; }
+.resume-list li { display: flex; justify-content: space-between; gap: 10px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.resume-list summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
+.resume-list details { min-width: 0; }
+.resume-list details p { font-size: .86rem; margin: 4px 0 8px; }
+.resume-list .icon-button { flex-shrink: 0; }
+@media (max-width: 760px) { .setup-grid { grid-template-columns: 1fr; } }

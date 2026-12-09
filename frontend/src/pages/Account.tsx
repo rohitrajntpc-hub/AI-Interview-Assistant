@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { KeyRound, Save, Trash2, UserRound, Volume2 } from 'lucide-react'
 import { ErrorBox, PageHeading } from '../components/UI'
+import { ResumeManager } from '../components/ResumeManager'
 import { useAuth } from '../context/Auth'
 import { api, errorText, setToken, type Profile } from '../services/api'
 
@@ -75,6 +76,7 @@ export function Account({ settings = false }: { settings?: boolean }) {
           <button className="button primary self-start" disabled={busy}><Save size={17} aria-hidden /> Save changes</button>
         </form>
       </section>
+      {!settings && <ResumeManager />}
       {settings && <section className="card">
         <div className="section-head"><h2><KeyRound size={20} aria-hidden /> Account data</h2></div>
         <p>Deleting your account permanently removes your profile and interview history.</p>

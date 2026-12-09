@@ -3,7 +3,7 @@ from sqlalchemy import create_engine, pool
 
 from app.core import settings
 from app.models import Base
-from app.models import interview
+from app.models import interview, resume
 
 
 def run():

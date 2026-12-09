@@ -10,6 +10,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from app.api.auth import DB, router as auth_router
+from app.api.interviews import router as interview_router
+from app.api.resumes import router as resume_router
 from app.core import settings
 
 logger = logging.getLogger("interview.requests")
@@ -60,6 +62,5 @@ def health(db: DB):
 
 app.include_router(auth_router)
 
-from app.api.interviews import router as interview_router
-
 app.include_router(interview_router)
+app.include_router(resume_router)

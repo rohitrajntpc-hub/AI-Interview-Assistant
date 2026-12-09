@@ -4,8 +4,9 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 
 from app.api.auth import CurrentUser, DB
-from app.schemas.interview import Dashboard, InterviewSummary, Role, Status
-from app.services import history
+from app.schemas.interview import Dashboard, InterviewCreate, InterviewSummary, Role, Status
+from app.models.interview import Interview
+from app.services import history, resumes
 
 router = APIRouter(tags=["interviews"])
 
@@ -31,3 +32,14 @@ def interviews(
 @router.get("/interviews/{interview_id}")
 def interview(interview_id: UUID, db: DB, user: CurrentUser) -> InterviewSummary:
     return InterviewSummary.model_validate(history.owned_interview(db, user.id, str(interview_id)))
+
+
+@router.post("/interviews/create", status_code=201)
+def create_interview(payload: InterviewCreate, db: DB, user: CurrentUser) -> InterviewSummary:
+    resume_id = str(payload.resume_id) if payload.resume_id else None
+    if resume_id:
+        resumes.owned_resume(db, user.id, resume_id)
+    row = Interview(user_id=user.id, resume_id=resume_id, **payload.model_dump(exclude={"resume_id"}))
+    db.add(row)
+    db.commit()
+    return InterviewSummary.model_validate(row)

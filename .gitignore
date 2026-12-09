@@ -15,3 +15,4 @@ work/
 uploads/
 *.log
 *.tsbuildinfo
+.ruff_cache/

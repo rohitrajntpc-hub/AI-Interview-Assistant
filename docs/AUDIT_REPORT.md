@@ -42,3 +42,15 @@ Raw logs are in `data/logs/audit/baseline`. Baseline failures are preserved for 
 Four selectable personas and a random option were added. Existing PostgreSQL rows receive Maya, and user profiles default to No preference. The actual persona is resolved once and saved on interview creation. Persona guidance is used in question generation and follow-ups. Assessment uses the shared rubric.
 
 The migration was tested through upgrade, downgrade, legacy-row checks, and full teardown of an isolated PostgreSQL test schema. Both persona E2E cases passed, including persistence after page refresh and account-level mute. The existing frontend restyle was retained where it overlaps the new feature. Reference-image comparison remains outside this audit because the image is unavailable.
+
+## Phase 2 — backend review
+
+- Checked register, login, refresh rotation, logout, cookies, account deletion, role of FastAPI validation, and rate limits. Existing login masking and refresh rotation are preserved. A02 and A03 require regressions before fixes.
+- Traced resume upload and deletion, setup, interview reads and writes, report generation/download, and dashboard queries through ownership checks. The existing user-scoped joins and row locks are retained. Resume linking and deleting need a shared owner lock to make the checked ownership invariant hold across concurrent requests.
+- Reviewed PDF parse bounds, nullable legacy session state, answer validation, idempotence, interview duration, provider retry and budget behavior, mock source persistence, and exclusion of persona from scoring. Provider prompts treat candidate and resume text as input data. No AI tools are exposed.
+- Reviewed session/model constraints, FK delete handling, timezone normalization, migration history, transaction boundaries, and request logs. The existing aggregate queries and feedback joins avoid per-row application queries. An index on the nullable resume FK can reduce database work when deleting resumes.
+
+| ID | Severity | Baseline location | Root cause | Fix | Verification |
+| --- | --- | --- | --- | --- | --- |
+| A11 | Medium | backend/app/api/interviews.py:40 | Resume ownership was read without serializing against resume deletion. | Pending | Ownership and PostgreSQL migration tests |
+| A12 | Medium | backend/app/main.py:59 | Health and readiness shared only a database-dependent endpoint and DB failures were generic 500s. | Pending | Probe regression |

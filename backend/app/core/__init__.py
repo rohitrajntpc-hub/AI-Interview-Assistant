@@ -1,0 +1,48 @@
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
+    app_env: Literal["development", "test", "production"] = "development"
+    database_url: str = "postgresql+psycopg://postgres@127.0.0.1:55432/interview"
+    jwt_secret: SecretStr
+    cors_origins: str = "http://localhost:5173"
+    cookie_secure: bool = False
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    data_dir: Path = ROOT / "data"
+    upload_dir: Path | None = None
+    report_dir: Path | None = None
+    log_dir: Path | None = None
+    ai_mode: Literal["mock", "openai"] = "mock"
+    openai_api_key: SecretStr | None = None
+    openai_model: str = "gpt-4o-mini"
+    max_questions: int = Field(default=12, ge=2, le=24)
+    max_ai_tokens: int = Field(default=18000, ge=3000, le=150000)
+    enable_openai_speech: bool = False
+
+    @model_validator(mode="after")
+    def validate_configuration(self):
+        secret = self.jwt_secret.get_secret_value()
+        if len(secret.encode()) < 32 or secret.startswith("replace-with-"):
+            raise ValueError("JWT_SECRET must be at least 32 bytes of private random text")
+        if (self.app_env == "production" or self.cookie_samesite == "none") and not self.cookie_secure:
+            raise ValueError("Set COOKIE_SECURE=true for production or SameSite=None")
+        if self.ai_mode == "openai" and not (self.openai_api_key and self.openai_api_key.get_secret_value()):
+            raise ValueError("OPENAI_API_KEY is required in OpenAI mode")
+        self.upload_dir = self.upload_dir or self.data_dir / "uploads"
+        self.report_dir = self.report_dir or self.data_dir / "reports"
+        self.log_dir = self.log_dir or self.data_dir / "logs"
+        return self
+
+    @property
+    def origins(self) -> list[str]:
+        return [origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+settings = Settings()

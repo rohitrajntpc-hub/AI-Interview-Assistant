@@ -6,7 +6,7 @@ import type { Interview } from '../services/interviews'
 
 const interview: Interview = {
   id: 'abc', role: 'Python', level: 'Entry', difficulty: 'Medium', duration: 15,
-  status: 'completed', resume_id: null, overall: 7.1, created_at: '2026-02-01T09:00:00Z',
+  status: 'completed', resume_id: null, interviewer_persona_id: 'maya', overall: 7.1, created_at: '2026-02-01T09:00:00Z',
   completed_at: '2026-02-01T09:10:00Z', source: 'mock',
 }
 

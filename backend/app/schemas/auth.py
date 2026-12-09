@@ -1,6 +1,8 @@
 from typing import Annotated, Literal
 from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator
 
+from app.core.personas import PersonaPreference
+
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Language = Literal["en-US", "en-GB", "en-IN", "hi-IN", "es-ES", "fr-FR", "de-DE"]
 
@@ -25,6 +27,10 @@ class ProfilePatch(BaseModel):
     name: DisplayName | None = None
     voice: str | None = Field(default=None, max_length=150)
     language: Language | None = None
+    default_interviewer_persona: PersonaPreference | None = None
+    voice_rate: float | None = Field(default=None, ge=0.5, le=2.0, allow_inf_nan=False)
+    voice_pitch: float | None = Field(default=None, ge=0.0, le=2.0, allow_inf_nan=False)
+    voice_muted: bool | None = None
     theme: Literal["light", "dark", "system"] | None = None
 
 
@@ -35,6 +41,12 @@ class Profile(BaseModel):
     voice: str
     language: Language
     theme: Literal["light", "dark", "system"]
+
+
+    default_interviewer_persona: PersonaPreference = "random"
+    voice_rate: float = 1
+    voice_pitch: float = 1
+    voice_muted: bool = False
 
 
 class AuthResult(BaseModel):

@@ -1,6 +1,8 @@
 import axios from 'axios'
+import type { PersonaPreference } from './personas'
+import type { VoiceSettings } from './voice'
 
-export type Profile = { id: string; name: string; email: string; voice: string; language: string; theme: 'light' | 'dark' | 'system' }
+export type Profile = VoiceSettings & { id: string; name: string; email: string; default_interviewer_persona: PersonaPreference; theme: 'light' | 'dark' | 'system' }
 export type AuthResult = { access_token: string; user: Profile }
 const baseURL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 const cookieApi = axios.create({ baseURL, withCredentials: true, timeout: 60000 })

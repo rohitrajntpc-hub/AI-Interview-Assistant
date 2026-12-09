@@ -14,6 +14,7 @@ class Interview(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     resume_id: Mapped[str | None] = mapped_column(ForeignKey("resumes.id", ondelete="SET NULL", name="fk_interviews_resume_id"))
+    interviewer_persona_id: Mapped[str] = mapped_column(String(20), server_default="maya")
     role: Mapped[str] = mapped_column(String(40))
     level: Mapped[str] = mapped_column(String(12))
     difficulty: Mapped[str] = mapped_column(String(12))

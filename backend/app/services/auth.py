@@ -87,7 +87,10 @@ def revoke_refresh(db: Session, raw: str | None):
 
 def profile(user: User) -> Profile:
     return Profile(id=user.id, email=user.email, name=user.profile.name, voice=user.profile.voice,
-                   language=user.profile.language, theme=user.profile.theme)
+                   language=user.profile.language, theme=user.profile.theme,
+                   default_interviewer_persona=user.profile.default_interviewer_persona,
+                   voice_rate=user.profile.voice_rate, voice_pitch=user.profile.voice_pitch,
+                   voice_muted=user.profile.voice_muted)
 
 
 def delete_account(db: Session, user: User, password: str):

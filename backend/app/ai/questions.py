@@ -3,6 +3,7 @@ import re
 from pydantic import Field, create_model
 
 from app.ai.provider import Charge, LLMProvider
+from app.core.personas import DEFAULT_PERSONA, PERSONAS, STYLE_GUIDANCE, introduction
 from app.schemas.live import FollowUp, Prompt, QuestionPlan
 
 ROLE_TOPICS = {
@@ -17,7 +18,6 @@ ROLE_TOPICS = {
     "GenAI Engineer": ("retrieval quality and grounded generation", "a document question-answering system"),
     "Software Engineer": ("software interfaces and invariants", "a feature with competing reliability and latency goals"),
 }
-INTRO = "Hi, I’m your AI interviewer. To start, tell me about yourself and what drew you to this role."
 CATEGORIES = ("technical", "project", "behavioral", "dsa", "situational", "hr")
 
 
@@ -62,24 +62,27 @@ def mock_prompts(profile: dict, kinds: list[str]) -> list[str]:
 
 
 def build_plan(provider: LLMProvider, profile: dict, cap: int, charge: Charge | None = None) -> list[dict]:
+    persona = PERSONAS.get(profile.get("interviewer_persona_id"), PERSONAS[DEFAULT_PERSONA])
     kinds = categories(profile["duration"], cap)
     schema = create_model("RoleQuestionPlan", __base__=QuestionPlan,
                           prompts=(list[Prompt], Field(min_length=len(kinds), max_length=len(kinds))))
     result = provider.generate(
-        schema,
+        schema, f"The interviewer is {persona.name}. {STYLE_GUIDANCE[persona.style]} "
         "Write exactly one distinct, concise interview question for each category in the given order. "
         "Use the role, level, difficulty and language, and reference supplied projects only when relevant. "
         "Avoid personal or protected characteristics. Do not include answers or an introduction.",
         {**profile, "categories_in_order": kinds}, fallback=lambda: {"prompts": mock_prompts(profile, kinds)},
         max_output=min(2200, 250 + 125 * len(kinds)), charge=charge,
     )
-    return [{"category": "intro", "prompt": INTRO, "is_follow_up": False}] + [
+    return [{"category": "intro", "prompt": introduction(persona), "is_follow_up": False}] + [
         {"category": kind, "prompt": prompt, "is_follow_up": False}
         for kind, prompt in zip(kinds, result.prompts, strict=True)
     ]
 
 
 def build_follow_up(provider: LLMProvider, profile: dict, previous: dict, charge: Charge) -> dict:
+    persona = PERSONAS.get(profile.get("interviewer_persona_id"), PERSONAS[DEFAULT_PERSONA])
+
     def mock_follow_up():
         words = re.findall(r"[\w+-]+", previous["answer"])
         excerpt = " ".join(words[:6])
@@ -88,7 +91,8 @@ def build_follow_up(provider: LLMProvider, profile: dict, previous: dict, charge
         return {"prompt": f"You mentioned “{excerpt}”. Can you walk me through a concrete example?{topic}"}
 
     output = provider.generate(
-        FollowUp, "Ask one focused follow-up about the previous answer. Probe a decision, missing detail, "
+        FollowUp, f"The interviewer is {persona.name}. {STYLE_GUIDANCE[persona.style]} "
+        "Ask one focused follow-up about the previous answer. Probe a decision, missing detail, "
         "or practical example. Use the resume context only when it helps. Match the requested language.",
         {**profile, "previous": previous}, fallback=mock_follow_up, max_output=280, charge=charge,
     )

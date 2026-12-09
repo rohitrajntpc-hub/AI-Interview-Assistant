@@ -23,7 +23,7 @@ export default defineConfig({
       timeout: 45000,
     },
     {
-      command: 'npm run dev -- --port 5180',
+      command: 'npm run dev -- --port 5180 --bypass-lock',
       cwd: fileURLToPath(new URL('.', import.meta.url)),
       url: 'http://localhost:5180',
       env: { VITE_API_URL: 'http://localhost:8010' },

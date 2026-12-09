@@ -4,6 +4,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErrorBox, Loading, PageHeading } from '../components/UI'
 import { ResumeManager, useResumes } from '../components/ResumeManager'
+import { PersonaPicker } from '../components/PersonaPicker'
+import { useAuth } from '../context/Auth'
+import type { PersonaPreference } from '../services/personas'
+import { defaultVoice } from '../services/voice'
 import { api, errorText } from '../services/api'
 import { difficulties, levels, roles, type Interview } from '../services/interviews'
 
@@ -13,6 +17,8 @@ export function useInterview(id: string | null) {
 }
 
 function SetupForm({ previous }: { previous?: Interview }) {
+  const { user } = useAuth()
+  const [persona, setPersona] = useState<PersonaPreference>(previous?.interviewer_persona_id ?? user?.default_interviewer_persona ?? 'random')
   const resumes = useResumes()
   const navigate = useNavigate()
   const client = useQueryClient()
@@ -32,7 +38,7 @@ function SetupForm({ previous }: { previous?: Interview }) {
     const values = Object.fromEntries(new FormData(event.currentTarget))
     create.mutate({
       role: String(values.role), level: String(values.level), difficulty: String(values.difficulty),
-      duration: Number(values.duration), resume_id: resumeId || null,
+      duration: Number(values.duration), resume_id: resumeId || null, interviewer_persona_id: persona,
     })
   }
 
@@ -55,6 +61,7 @@ function SetupForm({ previous }: { previous?: Interview }) {
           onChange={event => setResumeId(event.target.value)} disabled={resumes.isPending || resumes.isError}>
           <option value="">Continue without a resume</option>
           {resumes.data?.map(row => <option key={row.id} value={row.id}>{row.filename}</option>)}</select></label>
+        <PersonaPicker value={persona} onChange={setPersona} voice={user ?? defaultVoice} />
         <button className="button primary" disabled={create.isPending || Boolean(resumeId && !resumes.data?.some(row => row.id === resumeId))}>
           {create.isPending ? 'Preparing…' : 'Create interview'} <ArrowRight size={18} aria-hidden />
         </button>

@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from app.core.personas import DEFAULT_PERSONA, PersonaId, PersonaPreference
+
 Role = Literal["Python", "Java", "C++", "Full Stack", "Frontend", "Backend", "Data Analyst",
                "ML Engineer", "GenAI Engineer", "Software Engineer"]
 Level = Literal["Entry", "Mid", "Senior"]
@@ -20,6 +22,7 @@ class InterviewSummary(BaseModel):
     duration: int
     status: Status
     resume_id: str | None = None
+    interviewer_persona_id: PersonaId = DEFAULT_PERSONA
     overall: float | None = None
     source: Literal["mock", "openai"] | None = None
     created_at: datetime
@@ -48,3 +51,4 @@ class InterviewCreate(BaseModel):
     difficulty: Difficulty
     duration: Literal[10, 15, 20, 30, 45]
     resume_id: UUID | None = None
+    interviewer_persona_id: PersonaPreference | None = None

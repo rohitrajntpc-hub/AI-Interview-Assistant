@@ -94,10 +94,16 @@ export function Report() {
   return <div className="report-page">
     <section className="dashboard-hero completion-banner">
       <div><span className="completion-mark"><Check size={24} aria-hidden /></span>
-        <h1>Interview Completed</h1><p>{report.role} · {report.level} · {report.difficulty}{report.completed_at ? ' · ' + formatDate(report.completed_at) : ''}</p>
+        <h1>Interview Completed!</h1><p>{report.role} · {report.level} · {report.difficulty}{report.completed_at ? ' · ' + formatDate(report.completed_at) : ''}</p>
         {report.source === 'mock' && <DemoBadge />}
       </div>
-      <div className="completion-score"><strong>{report.overall === null ? '—' : report.overall.toFixed(1) + '/10'}</strong><span>Overall score</span></div>
+      <div className="completion-score">
+        <div className="completion-ring" style={{ backgroundImage: 'conic-gradient(#fff ' + ((report.overall ?? 0) * 10) + '%, #ffffff45 0)' }}>
+          <div><strong>{report.overall === null ? '—' : report.overall.toFixed(1)}</strong>
+            <span>{report.overall === null ? 'Unscored' : 'out of 10'}</span></div>
+        </div>
+        <span>Overall score</span>
+      </div>
     </section>
     {download.isError && <ErrorBox message={errorText(download.error)} retry={() => download.mutate()} />}
     <section className="card">

@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, String, false, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -29,6 +29,10 @@ class UserProfile(Base):
     voice: Mapped[str] = mapped_column(String(150), default="")
     language: Mapped[str] = mapped_column(String(16), default="en-US")
     theme: Mapped[str] = mapped_column(String(12), default="light")
+    default_interviewer_persona: Mapped[str] = mapped_column(String(20), server_default="random")
+    voice_rate: Mapped[float] = mapped_column(Float, server_default="1")
+    voice_pitch: Mapped[float] = mapped_column(Float, server_default="1")
+    voice_muted: Mapped[bool] = mapped_column(Boolean, server_default=false())
 
 
 class RefreshSession(Base):

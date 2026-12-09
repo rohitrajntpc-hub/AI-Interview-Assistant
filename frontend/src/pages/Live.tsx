@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { ArrowRight, Check, Clock3, Keyboard, Mic, MicOff, Video, VideoOff, Volume2, VolumeX } from 'lucide-react'
+import { ArrowRight, Check, Clock3, Keyboard, Mic, MicOff, PhoneOff, Send, Video, VideoOff, Volume2, VolumeX } from 'lucide-react'
 import { DemoBadge, ErrorBox, Loading, PageHeading } from '../components/UI'
 import { InterviewAvatar } from '../components/InterviewAvatar'
 import { useAuth } from '../context/Auth'
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition'
-import { api, errorText } from '../services/api'
+import { useInterviewerVoice } from '../hooks/useInterviewerVoice'
+import { defaultPersona, personas } from '../services/personas'
+import { defaultVoice } from '../services/voice'
+import { api, errorText, type Profile } from '../services/api'
 import type { Interview } from '../services/interviews'
 
 type Question = { id: string; position: number; category: string; prompt: string; is_follow_up: boolean }
@@ -21,7 +24,7 @@ function Progress({ data }: { data: Detail }) {
   const steps = ['Setup', 'Introduction', 'Questions', 'Evaluation', 'Report']
   const active = data.status === 'ready' ? 0 : data.current_question?.category === 'intro' ? 1 : 2
   return <aside className="card flow-card"><h2>Interview Flow</h2>
-    <ol>{steps.map((step, index) => <li key={step} className={index === active ? 'flow-current' : ''}
+    <ol>{steps.map((step, index) => <li key={step} className={index === active ? 'flow-current' : index < active ? 'flow-done' : ''}
       aria-current={index === active ? 'step' : undefined}>
       <span className="flow-dot">{index < active ? <Check size={15} aria-hidden /> : index === active ? <b /> : null}</span>
       <strong>{step}</strong></li>)}</ol>
@@ -32,7 +35,7 @@ function Progress({ data }: { data: Detail }) {
   </aside>
 }
 
-function Camera() {
+function Camera({ suspended }: { suspended: boolean }) {
   const [on, setOn] = useState(false)
   const [waiting, setWaiting] = useState(false)
   const [error, setError] = useState('')
@@ -40,13 +43,20 @@ function Camera() {
   const preview = useRef<HTMLVideoElement>(null)
   const generation = useRef(0)
 
-  function stop() {
+  const stop = useCallback(() => {
     generation.current++
     media.current?.getTracks().forEach(track => track.stop())
     media.current = undefined
-  }
+  }, [])
 
-  useEffect(() => stop, [])
+  useEffect(() => {
+    const hide = () => { stop(); setOn(false); setWaiting(false) }
+    window.addEventListener('pagehide', hide)
+    return () => { window.removeEventListener('pagehide', hide); stop() }
+  }, [stop])
+  useEffect(() => {
+    if (suspended) { stop(); setOn(false); setWaiting(false) }
+  }, [stop, suspended])
   useEffect(() => {
     if (on && preview.current) preview.current.srcObject = media.current ?? null
   }, [on])
@@ -68,9 +78,9 @@ function Camera() {
     }
   }
   return <div className="camera-panel">
-    <button type="button" className="button secondary small" aria-pressed={on} disabled={waiting} onClick={toggle}>
+    <button type="button" className="button secondary small" aria-label={on ? "Turn Off camera" : "Turn On camera"} disabled={waiting || suspended} onClick={toggle}>
       {on ? <VideoOff size={18} aria-hidden /> : <Video size={18} aria-hidden />}
-      {waiting ? 'Opening camera…' : on ? 'Stop camera' : 'Camera preview'}</button>
+      {waiting ? 'Opening camera…' : on ? 'Turn Off' : 'Turn On Camera'}</button>
     {on && <video ref={preview} autoPlay playsInline muted aria-label="Local camera preview" />}
     {error && <ErrorBox message={error} />}
   </div>
@@ -92,17 +102,33 @@ function Timer({ until, onExpiry }: { until: string | null; onExpiry: (expired: 
     {Math.floor(seconds / 60).toString().padStart(2, '0')}:{(seconds % 60).toString().padStart(2, '0')}</span>
 }
 
-function QuestionCard({ question, answer, busy, expired, error }: {
-  question: Question; answer: (data: Record<string, unknown>) => void; busy: boolean; expired: boolean; error?: string
+function QuestionCard({ question, answer, busy, expired, error, controls, onTextOnly, onListening, ending }: {
+  question: Question; answer: (data: Record<string, unknown>) => void; busy: boolean; expired: boolean
+  error?: string; controls: ReactNode; onTextOnly: (value: boolean) => void
+  onListening: (value: boolean) => void; ending: boolean
 }) {
   const { user } = useAuth()
   const [text, setText] = useState('')
-  const [mode, setMode] = useState<'text' | 'voice'>('text')
+  const [textOnly, setTextOnly] = useState(false)
   const [usedVoice, setUsedVoice] = useState(false)
+  const response = useRef<HTMLTextAreaElement>(null)
   const speech = useSpeechRecognition(user?.language ?? 'en-US', words => {
     setText(value => (value.trimEnd() + ' ' + words).trimStart().slice(0, 3200))
     setUsedVoice(true)
   })
+
+  useEffect(() => { onListening(speech.listening) }, [onListening, speech.listening])
+  const cancelSpeech = speech.cancel
+  useEffect(() => { if (expired || ending) cancelSpeech() }, [cancelSpeech, ending, expired])
+
+  function toggleText() {
+    if (!textOnly) {
+      speech.cancel()
+      response.current?.focus()
+    }
+    setTextOnly(!textOnly)
+    onTextOnly(!textOnly)
+  }
 
   function submit(skip = false) {
     if (!text.trim() || expired || busy || speech.listening) return
@@ -111,44 +137,50 @@ function QuestionCard({ question, answer, busy, expired, error }: {
   }
 
   function formSubmit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); submit() }
-  return <form className="form-stack question-form" onSubmit={formSubmit}>
-    <div className="input-mode" role="group" aria-label="Answer input mode">
-      <button type="button" className="button secondary small" aria-pressed={mode === 'text'}
-        onClick={() => { speech.stop(); setMode('text') }}><Keyboard size={17} aria-hidden /> Text</button>
-      <button type="button" className="button secondary small" aria-pressed={mode === 'voice'}
-        onClick={() => setMode('voice')}><Mic size={17} aria-hidden /> Voice</button>
+  return <>
+    <div className="current-question" aria-live="polite">
+      <p>{question.is_follow_up ? 'Follow-up' : names[question.category]} · Question {question.position}</p>
+      <h3>{question.prompt}</h3>
     </div>
-    {mode === 'voice' && (speech.supported ?
-      <button type="button" className="button secondary" disabled={expired || busy} aria-pressed={speech.listening}
-        onClick={speech.listening ? speech.stop : speech.start}>
-        {speech.listening ? <MicOff size={19} aria-hidden /> : <Mic size={19} aria-hidden />}
-        {speech.listening ? 'Stop microphone' : 'Start microphone'}
-      </button> : <p role="status">Speech recognition is unavailable in this browser. You can type below.</p>)}
-    {speech.error && <ErrorBox message={speech.error} />}
-    {speech.interim && <p className="muted" aria-live="off">{speech.interim}</p>}
-    <label>Your answer<textarea value={text} onChange={event => setText(event.target.value)} rows={5} maxLength={3200}
-      disabled={expired || busy} placeholder="Write your answer or use the microphone." required /></label>
-    {error && <ErrorBox message={error} />}
-    <div className="button-row">
-      <button className="button primary" disabled={!text.trim() || busy || expired || speech.listening}>
-        {busy ? 'Saving answer…' : error ? 'Retry answer' : 'Send answer'} <ArrowRight size={17} aria-hidden />
-      </button>
-      {error && <button className="button secondary" type="button" disabled={expired || busy || speech.listening}
-        onClick={() => submit(true)}>Continue without a follow-up</button>}
+    <div className="live-controls" role="group" aria-label="Interview controls">
+      {controls}
+      {speech.supported && <button type="button" className="button secondary small" onClick={toggleText}>
+        {textOnly ? <Mic size={17} aria-hidden /> : <Keyboard size={17} aria-hidden />}
+        {textOnly ? 'Switch to Voice' : 'Switch to Text'}
+      </button>}
     </div>
-  </form>
+    <form className="form-stack question-form" onSubmit={formSubmit}>
+      {speech.error && <ErrorBox message={speech.error} />}
+      {speech.interim && <p className="muted" aria-live="off">{speech.interim}</p>}
+      <label>Your Response<textarea ref={response} value={text} onChange={event => setText(event.target.value)} rows={4} maxLength={3200}
+        disabled={expired || busy} placeholder={speech.supported && !textOnly ? 'Type your answer or use Speak.' : 'Type your answer here.'} required /></label>
+      {error && <ErrorBox message={error} />}
+      <div className="button-row response-actions">
+        <button className="button primary" disabled={!text.trim() || busy || expired || speech.listening}>
+          <Send size={17} aria-hidden /> {busy ? 'Saving answer…' : error ? 'Retry answer' : 'Send Answer'}
+        </button>
+        {speech.supported && !textOnly && <button type="button" className="button secondary" disabled={expired || busy}
+          onClick={speech.listening ? speech.stop : speech.start}>
+          {speech.listening ? <MicOff size={18} aria-hidden /> : <Mic size={18} aria-hidden />}
+          {speech.listening ? 'Stop speaking' : 'Speak'}
+        </button>}
+        {error && <button className="button secondary" type="button" disabled={expired || busy || speech.listening}
+          onClick={() => submit(true)}>Continue without a follow-up</button>}
+      </div>
+    </form>
+  </>
 }
 
 function Active({ detail, update }: { detail: Detail; update: (row: Detail) => void }) {
-  const { user } = useAuth()
+  const { user, setUser } = useAuth()
+  const settings = user ?? defaultVoice
   const question = detail.current_question
+  const persona = personas[detail.interviewer_persona_id] ?? defaultPersona
+  const voice = useInterviewerVoice()
   const [expired, setExpired] = useState(false)
-  const [speaking, setSpeaking] = useState(false)
-  const [muted, setMuted] = useState(false)
-  const [autoVoice, setAutoVoice] = useState(false)
+  const [listening, setListening] = useState(false)
+  const [textOnly, setTextOnly] = useState(false)
   const [confirm, setConfirm] = useState(false)
-  const [speechError, setSpeechError] = useState('')
-  const synth = window.speechSynthesis
   const answer = useMutation({
     mutationFn: async (payload: Record<string, unknown>) => (await api.post<Detail>('/interviews/' + detail.id + '/answer', payload)).data,
     onSuccess: update,
@@ -158,54 +190,69 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
     onSuccess: update,
   })
 
+  const mute = useMutation({
+    mutationFn: async (voice_muted: boolean) => (await api.patch<Profile>('/auth/me', { voice_muted })).data,
+    onSuccess: setUser,
+  })
+  const muted = mute.isPending ? mute.variables ?? settings.voice_muted : settings.voice_muted
+  const play = voice.play
+  const stop = voice.stop
+  const prompt = question?.prompt
+  const { language, voice: voiceURI, voice_rate, voice_pitch } = settings
+  const ending = complete.isPending
+
   useEffect(() => {
-    setSpeaking(false)
-    if (!question || !synth || muted || !autoVoice) return
-    const voice = new SpeechSynthesisUtterance(question.prompt)
-    voice.lang = user?.language ?? 'en-US'
-    const preferred = synth.getVoices().find(value => value.voiceURI === user?.voice)
-    if (preferred) voice.voice = preferred
-    voice.onstart = () => { setSpeaking(true); setSpeechError('') }
-    voice.onend = () => setSpeaking(false)
-    voice.onerror = event => {
-      setSpeaking(false)
-      if (event.error !== 'canceled' && event.error !== 'interrupted') setSpeechError('Voice playback is unavailable. Read the question below.')
+    if (prompt && !muted && !textOnly && !expired && !ending) {
+      play(prompt, persona, { language, voice: voiceURI, voice_rate, voice_pitch, voice_muted: muted })
     }
-    synth.speak(voice)
-    return () => { voice.onstart = null; voice.onend = null; voice.onerror = null; synth.cancel() }
-  }, [question?.id, question?.prompt, synth, muted, autoVoice, user?.language, user?.voice])
+    return stop
+  }, [ending, expired, language, muted, persona, play, prompt, stop, textOnly, voice_pitch, voice_rate, voiceURI])
+
+  function setAnswerMode(text: boolean) {
+    if (text) stop()
+    setTextOnly(text)
+  }
+
+  const updateListening = useCallback((value: boolean) => {
+    if (value) stop()
+    setListening(value)
+  }, [stop])
 
   if (!question) return <ErrorBox message="The question could not be loaded. Reload the interview to continue." retry={() => window.location.reload()} />
 
   return <div className="live-grid">
     <section className="card live-card">
-      <div className="section-head"><h2>AI interviewer</h2><Timer until={detail.ends_at} onExpiry={setExpired} /></div>
-      <InterviewAvatar speaking={speaking} />
-      <div className="live-controls">
-        {synth && <button type="button" className="button secondary small" aria-pressed={autoVoice && !muted}
-          onClick={() => { setMuted(false); setAutoVoice(value => muted ? true : !value) }}>
-          <Volume2 size={17} aria-hidden /> {autoVoice && !muted ? 'Voice on' : 'Read questions aloud'}</button>}
-        {synth && <button type="button" className="button secondary small" aria-pressed={muted}
-          onClick={() => setMuted(!muted)}>{muted ? <Volume2 size={17} aria-hidden /> : <VolumeX size={17} aria-hidden />}
-          {muted ? 'Unmute' : 'Mute'}</button>}
-        <Camera />
+      <div className="section-head live-card-head">
+        <div><h2>{persona.name} <span className="interviewer-label">AI Interviewer</span></h2><span className="interview-active-pill">In Progress</span></div>
+        <Timer until={detail.ends_at} onExpiry={setExpired} />
       </div>
-      {speechError && <ErrorBox message={speechError} />}
-      <div className="current-question" aria-live="polite">
-        <p>{question.is_follow_up ? 'Follow-up' : names[question.category]} · Question {question.position}</p>
-        <h3>{question.prompt}</h3>
+      <div className="interviewer-panel">
+        <InterviewAvatar persona={persona} speaking={voice.speaking} listening={listening} />
+        {!muted && !textOnly && !listening && !expired && <button type="button" className="avatar-audio"
+          onClick={() => play(question.prompt, persona, settings)}>
+          <Volume2 size={16} aria-hidden /> Read question aloud
+        </button>}
+        <span className="avatar-status" role="status">{listening ? 'Listening' : voice.speaking ? 'Speaking' : ''}</span>
       </div>
+      {voice.notice && <p className="voice-notice" role="status">{voice.notice}</p>}
+      {mute.isError && <ErrorBox message={errorText(mute.error)} />}
       {expired && <p className="notice" role="status">Time is up. End the interview to keep the answers you submitted.</p>}
       <QuestionCard key={question.id} question={question} answer={answer.mutate} busy={answer.isPending || complete.isPending}
-        expired={expired} error={answer.isError ? errorText(answer.error) : undefined} />
+        expired={expired} ending={ending} onTextOnly={setAnswerMode} onListening={updateListening} error={answer.isError ? errorText(answer.error) : undefined} controls={<>
+          {<button type="button" className="button secondary small" disabled={mute.isPending}
+            onClick={() => { if (!muted) stop(); mute.mutate(!muted) }}>
+            {muted ? <Volume2 size={17} aria-hidden /> : <VolumeX size={17} aria-hidden />}
+            {muted ? 'Unmute' : 'Mute'}
+          </button>}
+          <Camera suspended={ending || expired} />
+          <button type="button" className="button end-control small" disabled={answer.isPending || complete.isPending}
+            aria-expanded={confirm} onClick={() => setConfirm(value => !value)}><PhoneOff size={17} aria-hidden /> End Interview</button>
+        </>} />
       {complete.isError && <ErrorBox message={errorText(complete.error)} retry={() => complete.mutate()} />}
-      <div className="live-end">
-        {confirm ? <div className="button-row"><p>End this interview and keep your submitted answers?</p>
-          <button type="button" className="button secondary" disabled={complete.isPending} onClick={() => setConfirm(false)}>Continue interview</button>
-          <button type="button" className="button danger" disabled={complete.isPending || answer.isPending} onClick={() => complete.mutate()}>
-            {complete.isPending ? 'Ending…' : 'End and view report'}</button></div> :
-          <button type="button" className="button secondary" disabled={answer.isPending} onClick={() => setConfirm(true)}>End interview</button>}
-      </div>
+      {confirm && <div className="live-end"><div className="button-row"><p>End this interview and keep your submitted answers?</p>
+        <button type="button" className="button secondary" disabled={complete.isPending} onClick={() => setConfirm(false)}>Continue interview</button>
+        <button type="button" className="button danger" disabled={complete.isPending || answer.isPending} onClick={() => { stop(); complete.mutate() }}>
+          {complete.isPending ? 'Ending…' : 'End and view report'}</button></div></div>}
     </section>
     <Progress data={detail} />
   </div>
@@ -228,13 +275,14 @@ export function Live() {
   if (query.isPending) return <Loading text="Loading interview…" />
   if (query.isError) return <ErrorBox message={errorText(query.error)} retry={() => query.refetch()} />
   const detail = query.data
+  const persona = personas[detail.interviewer_persona_id] ?? defaultPersona
   if (detail.status === 'completed') return <Navigate to={'/reports/' + detail.id} replace />
   return <>
     <PageHeading title="Live Interview" description={detail.role + ' · ' + detail.level + ' · ' + detail.difficulty}
       action={detail.source === 'mock' ? <DemoBadge /> : undefined} />
     {detail.status === 'ready' ? <div className="live-grid">
       <section className="card live-card"><h2>Ready to begin?</h2>
-        <InterviewAvatar speaking={false} />
+        <InterviewAvatar persona={persona} speaking={false} />
         <p className="mb-4">Your {detail.duration}-minute timer starts when the first question is ready.</p>
         {start.isError && <ErrorBox message={errorText(start.error)} retry={() => start.mutate()} />}
         <div className="button-row"><button className="button primary" disabled={start.isPending} onClick={() => start.mutate()}>

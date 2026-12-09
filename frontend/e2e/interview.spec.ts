@@ -26,12 +26,18 @@ async function checkAccessibility(page: Page) {
   expect(scanned.violations.map(item => ({ id: item.id, nodes: item.nodes.map(node => node.target) }))).toEqual([])
 }
 
-async function noHorizontalOverflow(page: Page, width: number) {
-  await page.setViewportSize({ width, height: 920 })
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+async function captureResponsive(page: Page, screen: string, outputPath: (name: string) => string) {
+  for (const width of [1280, 768, 360]) {
+    await page.setViewportSize({ width, height: 960 })
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await checkAccessibility(page)
+    await page.screenshot({ path: outputPath(screen + '-' + width + '.png'), fullPage: true, animations: 'disabled' })
+  }
 }
 
-test('registers, uploads a resume, resumes an interview, and downloads feedback', async ({ page, context }, info) => {
+for (const persona of [{ id: 'sofia', name: 'Sofia', gender: 'female' }, { id: 'alex', name: 'Alex', gender: 'male' }]) {
+test('registers, resumes and downloads feedback with ' + persona.name + ' (' + persona.gender + ')', async ({ page, context }, info) => {
   const password = 'interview-e2e-password'
   const email = 'e2e-' + randomUUID() + '@example.com'
   await context.grantPermissions(['camera'], { origin: 'http://localhost:5180' })
@@ -46,11 +52,12 @@ test('registers, uploads a resume, resumes an interview, and downloads feedback'
     await expect(page.getByRole('heading', { name: 'Welcome back, Ada' })).toBeVisible()
     await expect(page.getByText('Demo mode – not real AI evaluation').first()).toBeVisible()
     await expect(page.getByText('Your practice sessions will appear here.')).toBeVisible()
-    for (const width of [360, 768, 1280]) await noHorizontalOverflow(page, width)
     await checkAccessibility(page)
-    await page.screenshot({ path: info.outputPath('dashboard-1280.png') })
     await page.getByRole('link', { name: 'Start an interview' }).click()
     await page.getByLabel('Role').selectOption('Python')
+    await page.getByRole('combobox', { name: 'AI interviewer' }).selectOption(persona.id)
+    await expect(page.getByRole('heading', { name: persona.name, exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Play sample voice' })).toBeVisible()
     await page.getByLabel('Duration').selectOption('10')
     await page.getByLabel('Resume PDF').setInputFiles({ name: 'Ada.pdf', mimeType: 'application/pdf', buffer: resumePDF() })
     await page.getByRole('button', { name: 'Upload resume' }).click()
@@ -62,24 +69,34 @@ test('registers, uploads a resume, resumes an interview, and downloads feedback'
     await expect(page).toHaveURL(/\/interview\/[a-f0-9-]+$/)
     await page.getByRole('button', { name: 'Begin interview' }).click()
     await expect(page.getByText(/tell me about yourself/)).toBeVisible()
-    for (const width of [360, 768, 1280]) await noHorizontalOverflow(page, width)
-    await checkAccessibility(page)
-    await page.screenshot({ path: info.outputPath('live-1280.png') })
-    await page.getByRole('button', { name: 'Camera preview' }).click()
+    await expect(page.getByRole('heading', { name: persona.name + ' AI Interviewer' })).toBeVisible()
+    await page.getByRole('button', { name: 'Mute', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Unmute', exact: true })).toBeEnabled()
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Unmute', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Unmute', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Mute', exact: true })).toBeEnabled()
+    await captureResponsive(page, 'live', name => info.outputPath(name))
+    await page.getByRole('button', { name: 'Turn On camera' }).click()
     await expect(page.locator('video')).toBeVisible()
-    await page.getByRole('button', { name: 'Stop camera' }).click()
+    await page.getByRole('button', { name: 'Turn Off camera' }).click()
     await expect(page.locator('video')).toHaveCount(0)
-    await page.getByLabel('Your answer').fill('I have built services in Python and helped my team improve our test coverage.')
-    await page.getByRole('button', { name: 'Send answer' }).click()
+    await page.getByRole('button', { name: 'Switch to Text' }).click()
+    await expect(page.getByLabel('Your Response')).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Speak', exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Switch to Voice' }).click()
+    await expect(page.getByRole('button', { name: 'Speak', exact: true })).toBeVisible()
+    await page.getByLabel('Your Response').fill('I have built services in Python and helped my team improve our test coverage.')
+    await page.getByRole('button', { name: 'Send Answer' }).click()
     await expect(page.getByText('Technical · Question 2')).toBeVisible()
     await page.reload()
     await expect(page.getByText('Technical · Question 2')).toBeVisible()
-    await page.getByLabel('Your answer').fill('I use generators for lazy iteration, wrap I/O with error handling, and test empty input.')
-    await page.getByRole('button', { name: 'Send answer' }).click()
+    await page.getByLabel('Your Response').fill('I use generators for lazy iteration, wrap I/O with error handling, and test empty input.')
+    await page.getByRole('button', { name: 'Send Answer' }).click()
     await expect(page.getByText('Follow-up · Question 3')).toBeVisible()
-    await page.getByRole('button', { name: 'End interview', exact: true }).click()
+    await page.getByRole('button', { name: 'End Interview', exact: true }).click()
     await page.getByRole('button', { name: 'End and view report' }).click()
-    await expect(page.getByRole('heading', { name: 'Interview Completed' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Interview Completed!' })).toBeVisible()
 
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Download PDF' }).click()
@@ -89,15 +106,18 @@ test('registers, uploads a resume, resumes an interview, and downloads feedback'
     await download.saveAs(info.outputPath('report.pdf'))
     await page.getByText('Question 2 · technical').click()
     await expect(page.locator('.candidate-answer').filter({ hasText: /^I use generators for lazy iteration/ })).toBeVisible()
-    for (const width of [1280, 768, 360]) await noHorizontalOverflow(page, width)
-    await checkAccessibility(page)
-    await page.screenshot({ path: info.outputPath('report-360.png'), fullPage: true })
+    await captureResponsive(page, 'report', name => info.outputPath(name))
     await page.getByRole('button', { name: 'Open navigation' }).click()
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('button', { name: 'Open navigation' })).toBeFocused()
     await page.getByRole('link', { name: 'Try Again' }).click()
     await expect(page.getByLabel('Role')).toHaveValue('Python')
+    await expect(page.getByRole('combobox', { name: 'AI interviewer' })).toHaveValue(persona.id)
+    await page.goto('/dashboard')
+    await expect(page.getByRole('button', { name: 'Notifications, interview activity available' })).toBeVisible()
+    await expect(page.getByText('Average score', { exact: true })).toBeVisible()
+    await captureResponsive(page, 'dashboard', name => info.outputPath(name))
   } finally {
     const refreshed = await context.request.post('http://localhost:8010/auth/refresh')
     if (refreshed.ok()) {
@@ -108,3 +128,4 @@ test('registers, uploads a resume, resumes an interview, and downloads feedback'
     }
   }
 })
+}

@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 
 from app.api.auth import CurrentUser, DB
+from app.core.personas import choose_persona
 from app.schemas.interview import Dashboard, InterviewCreate, InterviewSummary, Role, Status
 from app.models.interview import Interview
 from app.schemas.live import InterviewDetail
@@ -40,7 +41,9 @@ def create_interview(payload: InterviewCreate, db: DB, user: CurrentUser) -> Int
     resume_id = str(payload.resume_id) if payload.resume_id else None
     if resume_id:
         resumes.owned_resume(db, user.id, resume_id)
-    row = Interview(user_id=user.id, resume_id=resume_id, **payload.model_dump(exclude={"resume_id"}))
+    selected = choose_persona(payload.interviewer_persona_id, user.profile.default_interviewer_persona)
+    row = Interview(user_id=user.id, resume_id=resume_id, interviewer_persona_id=selected,
+                    **payload.model_dump(exclude={"resume_id", "interviewer_persona_id"}))
     db.add(row)
     db.commit()
     return InterviewSummary.model_validate(row)

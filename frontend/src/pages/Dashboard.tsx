@@ -2,16 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { Activity, ArrowRight, BarChart3, CalendarCheck, ClipboardList, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { lazy, Suspense } from 'react'
-import { ErrorBox, Loading, PageHeading } from '../components/UI'
+import { ErrorBox, Loading } from '../components/UI'
 import { InterviewList } from '../components/InterviewList'
-import { useAuth } from '../context/Auth'
 import { api, errorText } from '../services/api'
 import type { DashboardData } from '../services/interviews'
 
 const TrendChart = lazy(() => import('../components/TrendChart'))
 
 export function Dashboard() {
-  const { user } = useAuth()
   const query = useQuery({ queryKey: ['dashboard'], queryFn: async () => (await api.get<DashboardData>('/dashboard')).data })
   const data = query.data
   const metrics = data && [
@@ -22,8 +20,7 @@ export function Dashboard() {
   ] as const
 
   return <>
-    <PageHeading title={user ? 'Welcome back, ' + user.name.split(/\s+/)[0] : 'Dashboard'} description="Track your practice and build your interview skills." />
-    <section className="dashboard-hero">
+    <section className="dashboard-hero dashboard-practice">
       <div><h2>Ready to practice?</h2><p>Choose a role and work through a tailored interview.</p>
         <Link className="button hero-button" to="/interviews/new">Start an interview <ArrowRight size={18} aria-hidden /></Link>
       </div>

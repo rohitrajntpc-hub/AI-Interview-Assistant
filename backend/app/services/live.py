@@ -58,6 +58,7 @@ def workflow_context(db: Session, interview: Interview, row: InterviewSession, u
     resume = db.get(Resume, interview.resume_id) if interview.resume_id else None
     return {
         "provider": provider, "role": interview.role, "level": interview.level,
+        "interviewer_persona_id": interview.interviewer_persona_id,
         "difficulty": interview.difficulty, "duration": interview.duration, "language": user.profile.language,
         "resume": resume.details if resume and resume.user_id == user.id else None,
         "cap": settings.max_questions, "charge": charge,

@@ -36,3 +36,9 @@ Raw logs are in `data/logs/audit/baseline`. Baseline failures are preserved for 
 | A08 | Medium | `backend/app/ai/workflow.py:78` | Follow-ups were length-driven, with no cross-plan repeat check or score adaptive probe. | Pending | Live workflow regression |
 | A09 | Low | `backend/app/services/auth.py:37` | Login errors are generic; direct registration still signals duplicate emails through status. | Pending review | Auth tests |
 | A10 | Low | `backend/app/schemas/auth.py:46` and `frontend/src/pages/Live.tsx:192` | Static tooling was absent, and baseline imports, package layout, and an effect dependency failed lint/type checks. | Pending | Ruff, mypy, ESLint |
+
+## Interviewer selection
+
+Four selectable personas and a random option were added. Existing PostgreSQL rows receive Maya, and user profiles default to No preference. The actual persona is resolved once and saved on interview creation. Persona guidance is used in question generation and follow-ups. Assessment uses the shared rubric.
+
+The migration was tested through upgrade, downgrade, legacy-row checks, and full teardown of an isolated PostgreSQL test schema. Both persona E2E cases passed, including persistence after page refresh and account-level mute. The existing frontend restyle was retained where it overlaps the new feature. Reference-image comparison remains outside this audit because the image is unavailable.

@@ -1,4 +1,5 @@
 import os
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -32,7 +33,7 @@ def client(tmp_path, monkeypatch):
             yield db
 
     app.dependency_overrides[get_db] = local_db
-    with TestClient(app) as client:
+    with TestClient(app, client=(uuid4().hex, 50000)) as client:
         yield client
     app.dependency_overrides.clear()
     engine.dispose()

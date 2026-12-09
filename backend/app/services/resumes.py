@@ -13,6 +13,7 @@ from app.core import settings
 from app.models import new_id
 from app.models.resume import Resume
 from app.schemas.resume import ResumeDetails
+from app.services.storage import lock_owner
 
 MAX_PDF_BYTES = 5 * 1024 * 1024
 MAX_PDF_PAGES = 30
@@ -95,6 +96,7 @@ def upload(db: Session, user_id: str, file, filename: str, mime: str, provider: 
     )
     row = Resume(id=new_id(), user_id=user_id, filename=Path(filename.replace("\\", "/")).name[:220],
                  source=provider.source, details=details.model_dump())
+    lock_owner(db, user_id)
     path = file_path(user_id, row.id)
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -109,6 +111,7 @@ def upload(db: Session, user_id: str, file, filename: str, mime: str, provider: 
 
 
 def remove(db: Session, user_id: str, resume_id: str):
+    lock_owner(db, user_id)
     row = owned_resume(db, user_id, resume_id)
     path = file_path(user_id, resume_id)
     pending = path.with_suffix(".deleting")
@@ -122,11 +125,3 @@ def remove(db: Session, user_id: str, resume_id: str):
             pending.replace(path)
         raise
     pending.unlink(missing_ok=True)
-
-
-def stage_user_files(user_id: str):
-    folder = settings.upload_dir / user_id
-    pending = folder.with_name(folder.name + ".deleting")
-    if folder.exists():
-        folder.replace(pending)
-    return folder, pending

@@ -1,6 +1,5 @@
 import hashlib
 import secrets
-import shutil
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -13,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.core import settings
 from app.models import RefreshSession, User, UserProfile
 from app.schemas.auth import Login, Profile, Register
-from app.services.resumes import stage_user_files
+from app.services.storage import lock_owner, remove_user_files
 
 ACCESS_TTL = timedelta(minutes=15)
 REFRESH_TTL = timedelta(days=14)
@@ -94,13 +93,7 @@ def profile(user: User) -> Profile:
 def delete_account(db: Session, user: User, password: str):
     if not bcrypt.checkpw(password.encode(), user.password_hash.encode()):
         raise HTTPException(400, "Password is incorrect.")
-    folder, pending = stage_user_files(user.id)
-    try:
+    lock_owner(db, user.id)
+    with remove_user_files(user.id):
         db.delete(user)
         db.commit()
-    except Exception:
-        if pending.exists():
-            pending.replace(folder)
-        raise
-    if pending.exists():
-        shutil.rmtree(pending)

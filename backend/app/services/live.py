@@ -7,13 +7,16 @@ from sqlalchemy.orm import Session
 from app.ai.provider import LLMProvider
 from app.ai.workflow import Context, workflow
 from app.core import settings
-from app.models import User
+from app.models import User, new_id
+from app.models.evaluation import FeedbackReport
 from app.models.interview import Interview
 from app.models.live import InterviewAnswer, InterviewQuestion, InterviewSession
 from app.models.resume import Resume
+from app.schemas.evaluation import AssessmentInput
 from app.schemas.interview import InterviewSummary
 from app.schemas.live import AnswerInput, InterviewDetail, QuestionView
 from app.services.auth import now
+from app.services.evaluation import assess, report_rows, save_evaluation, save_report
 from app.services.history import owned_interview
 
 
@@ -103,6 +106,23 @@ def start(db: Session, user: User, interview_id: str, provider: LLMProvider) -> 
     return view(db, interview)
 
 
+def score_answer(db: Session, user: User, interview: Interview, row: InterviewSession,
+                 question: InterviewQuestion, answer: InterviewAnswer, provider: LLMProvider):
+    if row.source != provider.source:
+        raise HTTPException(503, "Restore the original AI mode to score this interview.")
+    context = workflow_context(db, interview, row, user, provider)
+    try:
+        return assess(
+            provider, AssessmentInput(prompt=question.prompt, category=question.category, answer=answer.text,
+                                      mode=answer.mode, pause_seconds=answer.pause_seconds),
+            charge=context["charge"],
+            interview_context={key: context[key] for key in ("role", "level", "difficulty", "language")},
+        )
+    except HTTPException:
+        db.commit()
+        raise
+
+
 def answer(db: Session, user: User, interview_id: str, payload: AnswerInput, provider: LLMProvider) -> InterviewDetail:
     interview = owned_interview(db, user.id, interview_id, lock=True)
     row = db.get(InterviewSession, interview.id)
@@ -118,22 +138,43 @@ def answer(db: Session, user: User, interview_id: str, payload: AnswerInput, pro
     question = current_question(db, row)
     if not question or question.id != submitted_id:
         raise HTTPException(409, "This question has already changed. Reload the interview.")
+    if not row.pending:
+        restore_missing_evaluations(db, user, interview, row, provider)
+    response = InterviewAnswer(id=new_id(), question_id=question.id, text=payload.text, mode=payload.mode,
+                               pause_seconds=min(payload.pause_seconds, interview.duration * 60))
+    feedback = score_answer(db, user, interview, row, question, response, provider)
     previous = {"prompt": question.prompt, "category": question.category, "answer": payload.text,
                 "is_follow_up": question.is_follow_up}
     transition(db, interview, row, user, provider, "answer", previous, payload.skip_follow_up)
-    db.add(InterviewAnswer(question_id=question.id, text=payload.text, mode=payload.mode,
-                           pause_seconds=min(payload.pause_seconds, interview.duration * 60)))
+    db.add(response)
+    db.flush()
+    save_evaluation(db, response.id, feedback)
+    if interview.status == "completed":
+        save_report(db, interview, row.source)
     db.commit()
     return view(db, interview)
 
 
+def restore_missing_evaluations(db: Session, user: User, interview: Interview, row: InterviewSession,
+                                provider: LLMProvider):
+    db.flush()
+    for question, response, score in report_rows(db, interview.id):
+        if response and score is None:
+            feedback = score_answer(db, user, interview, row, question, response, provider)
+            save_evaluation(db, response.id, feedback)
+
+
 def complete(db: Session, user: User, interview_id: str, provider: LLMProvider) -> InterviewDetail:
     interview = owned_interview(db, user.id, interview_id, lock=True)
-    if interview.status == "completed":
+    finished = interview.status == "completed"
+    if finished and db.get(FeedbackReport, interview.id):
         return view(db, interview)
     row = db.get(InterviewSession, interview.id)
-    if interview.status != "active" or row is None:
+    if interview.status not in ("active", "completed") or row is None:
         raise HTTPException(409, "Start the interview before ending it.")
-    transition(db, interview, row, user, provider, "complete")
+    restore_missing_evaluations(db, user, interview, row, provider)
+    if not finished:
+        transition(db, interview, row, user, provider, "complete")
+    save_report(db, interview, row.source)
     db.commit()
     return view(db, interview)

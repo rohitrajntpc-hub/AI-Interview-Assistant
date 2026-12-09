@@ -220,6 +220,7 @@ export function Live() {
     cache.setQueryData(['interview', id], data)
     void cache.invalidateQueries({ queryKey: ['dashboard'] })
     void cache.invalidateQueries({ queryKey: ['history'] })
+    if (data.status === 'completed') void cache.invalidateQueries({ queryKey: ['report', id] })
   }
   const start = useMutation({
     mutationFn: async () => (await api.post<Detail>('/interviews/' + id + '/start')).data, onSuccess: update,

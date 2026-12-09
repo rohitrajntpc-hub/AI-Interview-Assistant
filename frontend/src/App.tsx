@@ -8,6 +8,7 @@ import { History } from './pages/History'
 import { Account } from './pages/Account'
 import { Setup } from './pages/Setup'
 import { Live } from './pages/Live'
+import { Report } from './pages/Report'
 
 function Gate({ privateRoute }: { privateRoute: boolean }) {
   const { user, loading, connectionError, retry } = useAuth()
@@ -30,7 +31,7 @@ export function App() {
         <Route path="/interviews/new" element={<Setup />} />
         <Route path="/interview/:id" element={<Live />} />
         <Route path="/interviews" element={<History />} />
-        <Route path="/reports/:id" element={<History key="report-detail" reports />} />
+        <Route path="/reports/:id" element={<Report />} />
         <Route path="/reports" element={<History key="reports" reports />} />
         <Route path="/profile" element={<Account key="profile" />} />
         <Route path="/settings" element={<Account key="settings" settings />} />

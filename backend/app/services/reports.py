@@ -37,7 +37,7 @@ def detail(db: Session, owner_id: str, interview_id: str) -> ReportDetail:
                        mode=a.mode if a else None, evaluation=load_evaluation(score) if score else None)
         for q, a, score in report_rows(db, interview_id)
     ]
-    return ReportDetail(**InterviewSummary.model_validate(interview).model_dump(), source=report.source,
+    return ReportDetail(**InterviewSummary.model_validate(interview).model_dump(exclude={"source"}), source=report.source,
                         answered_questions=sum(q.answer is not None for q in questions),
                         summary=report.summary, questions=questions)
 

@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr
     cors_origins: str = "http://localhost:5173"
     cookie_secure: bool = False
+    cookie_path: str = Field(default="/auth", pattern=r"^/[A-Za-z0-9/_-]*$")
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
     data_dir: Path = ROOT / "data"
     upload_dir: Path | None = None
@@ -24,7 +25,13 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4o-mini"
     max_questions: int = Field(default=12, ge=2, le=24)
     max_ai_tokens: int = Field(default=90000, ge=3000, le=150000)
-    enable_openai_speech: bool = False
+
+    @field_validator("database_url")
+    @classmethod
+    def postgres_dialect(cls, value: str) -> str:
+        if value.startswith(("postgres://", "postgresql://")):
+            return "postgresql+psycopg://" + value.split("://", 1)[1]
+        return value
 
     @model_validator(mode="after")
     def validate_configuration(self):

@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from app.schemas.interview import InterviewSummary
 
@@ -14,6 +14,13 @@ Source = Literal["mock", "openai"]
 class QuestionPlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
     prompts: list[Prompt] = Field(min_length=1, max_length=23)
+
+    @field_validator("prompts")
+    @classmethod
+    def distinct_prompts(cls, value: list[str]) -> list[str]:
+        if len({prompt.casefold() for prompt in value}) != len(value):
+            raise ValueError("Question prompts must be distinct")
+        return value
 
 
 class FollowUp(BaseModel):

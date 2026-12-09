@@ -11,11 +11,13 @@ export type Interview = {
   status: 'ready' | 'active' | 'completed'
   resume_id: string | null
   overall: number | null
+  source: "mock" | "openai" | null
   created_at: string
   completed_at: string | null
 }
 
 export type DashboardData = {
+  source: "mock" | "openai"
   total: number
   completed: number
   active: number

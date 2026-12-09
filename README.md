@@ -1,8 +1,135 @@
 # AI Interview Assistant
 
+A role-based interview practice app with private PDF resumes, resumable interviews, and downloadable feedback. Demo mode uses deterministic questions and sample scores. The dashboard, interview screens, report history, and PDFs identify demo evaluations.
+
+## Windows setup
+
+Use PowerShell 7. The tested setup uses Node 24, Python 3.11, Git, and PostgreSQL 18. The current frontend toolchain needs Node 22.12+ or a supported newer LTS. All project files, application data, dependencies, logs, and package caches for the Windows setup live on D:.
+
 ```powershell
 Set-Location D:\AI-Interview-Assistant
-.\scripts\setup-dev.ps1
+$setupStarted = Get-Date
+.\scripts\setup-dev.ps1 -InstallBrowsers
 ```
 
-The script creates a private `.env`, initializes the local PostgreSQL cluster, installs isolated dependencies, and applies migrations. Use `-Python` or `-PostgresBin` to select installed tools. Use `-ExternalPostgres` with a configured `.env` to connect to an existing database.
+The script selects `D:\dev-tools\python311\tools\python.exe` when available, creates `backend\.venv`, installs with the venv's pip and frontend npm, generates an ignored `.env` with random development secrets, initializes PostgreSQL on port 55432, and upgrades Alembic. The default PostgreSQL binaries are at `D:\PostgreSQL\18\bin`. Override these choices with `-Python` or `-PostgresBin`. Use `-ExternalPostgres` with a configured `.env` to connect to an existing database. Browser installation is needed for Playwright.
+
+Open separate terminals in the project folder.
+
+```powershell
+.\scripts\run-dev.ps1 backend
+```
+
+```powershell
+.\scripts\run-dev.ps1 frontend
+```
+
+The app is at [localhost:5173](http://localhost:5173), the OpenAPI UI is at [localhost:8000/docs](http://localhost:8000/docs), and [localhost:8000/health](http://localhost:8000/health) verifies database connectivity. Register an account to begin.
+
+The Windows setup uses native PostgreSQL. Before using the alternative Compose service, verify Docker Desktop's disk image under **Settings → Resources → Advanced → Disk image location**. Move it to `D:\docker-data` in Docker Desktop if necessary. Compose uses a named volume. Stop the local cluster before starting Compose on the same port, and use a database password that matches `POSTGRES_PASSWORD` in `.env`.
+
+```powershell
+& 'D:\PostgreSQL\18\bin\pg_ctl.exe' stop -D 'D:\AI-Interview-Assistant\data\postgres' -m fast -w
+```
+
+## Configuration
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string. Local setup generates credentials for the development cluster. |
+| `JWT_SECRET` | Private random value of at least 32 bytes. Local setup generates it. |
+| `APP_ENV`, `CORS_ORIGINS` | Deployment environment and comma-separated allowed browser origins. |
+| `COOKIE_SECURE`, `COOKIE_SAMESITE`, `COOKIE_PATH` | Refresh cookie policy. Local defaults are `false`, `lax`, and `/auth`. |
+| `AI_MODE`, `OPENAI_API_KEY`, `OPENAI_MODEL` | Use `mock` for deterministic demo data. Set `openai` and your private key in `.env` for real AI, then restart the backend. |
+| `DATA_DIR`, `UPLOAD_DIR`, `REPORT_DIR`, `LOG_DIR` | Local base and overrides for private documents and logs. |
+| `MAX_QUESTIONS`, `MAX_AI_TOKENS` | Per-interview limits. OpenAI requests reserve input and maximum output budget before each attempt. |
+| `POSTGRES_PASSWORD` | Local setup or Compose PostgreSQL initialization. |
+| `VITE_API_URL` | Frontend API base URL. Defaults to `http://localhost:8000`; set this in the frontend build environment when deploying. |
+
+## Structure
+
+```text
+AI-Interview-Assistant/
+  backend/
+    alembic/versions/       Database migrations
+    app/
+      ai/                   LLMProvider, LangGraph, questions, scoring rubric
+      api/                  Auth, resumes, interviews, AI, reports
+      core/                 Settings and rate limiting
+      database/
+      models/
+      schemas/
+      services/
+    tests/
+    Dockerfile
+    requirements.txt
+  frontend/
+    src/
+      components/  context/  hooks/  layouts/  pages/  services/
+    e2e/
+    vercel.json
+  scripts/                  Environment, setup, and launch scripts
+  docs/DEPLOYMENT.md
+  data/                     Ignored uploads, reports, logs, and local PostgreSQL
+  docker-compose.yml
+  .env.example
+```
+
+The reference image was unavailable, so the interface uses the supplied navy, lavender, and violet design tokens. The AI avatar uses CSS and Framer Motion. The frontend uses React 18, TypeScript, Vite, Tailwind, React Router, TanStack Query, Axios, Recharts, and Lucide.
+
+## Database
+
+| Tables | Relationships |
+| --- | --- |
+| `users`, `user_profiles`, `auth_refresh_sessions` | An account owns a profile and refresh sessions. Password hashes use bcrypt. |
+| `resumes`, `interviews` | Each belongs to a user. A deleted resume clears existing interview resume references. |
+| `interview_sessions`, `interview_questions` | Each interview owns one resumable session and an ordered set of questions. |
+| `interview_answers`, `evaluations` | A question has at most one candidate answer and an answer has at most one evaluation. |
+| `feedback_reports` | One report per completed interview, keyed by the interview ID used in report URLs. |
+
+Database foreign keys cascade user, interview, question, and answer deletion through owned records. User-scoped history, resume, and refresh-session indexes cover user ID and creation time. API queries scope data to the signed-in user. Uploaded PDF files and generated reports are stored outside the served web root.
+
+## API
+
+| Area | Routes |
+| --- | --- |
+| Health and API reference | `GET /health`, `GET /docs`, `GET /openapi.json` |
+| Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`; `GET/PATCH/DELETE /auth/me` |
+| Dashboard | `GET /dashboard` |
+| Resume | `POST /resume/upload`; `GET /resume`; `DELETE /resume/{id}` |
+| Interviews | `POST /interviews/create`; `GET /interviews` and `/interviews/{id}`; `POST /interviews/{id}/start`, `/answer`, and `/complete` |
+| AI | `POST /ai/generate-questions`, `/ai/evaluate-answer`, `/ai/generate-feedback` |
+| Reports | `GET /reports`, `/reports/{id}`, `/reports/{id}/pdf` |
+
+The frontend holds 15-minute access JWTs in memory and renews them using a rotating httpOnly refresh cookie. The backend logs request IDs, routes, timings, and statuses.
+
+The technical and behavioral rubrics and weights are defined in `backend/app/ai/rubric.py`. Overall is the mean of the weighted per-answer scores. Technical averages accuracy and conceptual understanding for technical questions, and the confidence ring is explicitly estimated using completeness, filler rate, and captured pauses for voice answers. Dashboard score aggregates use the current evaluation mode.
+
+## Verification
+
+```powershell
+Set-Location D:\AI-Interview-Assistant
+. .\scripts\env-dev.ps1
+Push-Location backend
+.\.venv\Scripts\python.exe -m alembic check
+.\.venv\Scripts\python.exe -m pytest -q --cov=app.services --cov-report=term-missing --cov-fail-under=80
+Pop-Location
+Push-Location frontend
+npm.cmd run build
+npm.cmd test
+npm.cmd run e2e
+npm.cmd audit
+Pop-Location
+```
+
+Playwright uses ports 5180 and 8010 and runs against the migrated local PostgreSQL database. It creates and removes a test account. PDF export uses ReportLab because the Windows WeasyPrint probe could not load `libgobject-2.0-0`. The automated accessibility checks cover the dashboard, live interview, and report on the browser flow.
+
+Browser speech recognition and synthesis depend on browser and OS support. Voice and language settings apply to browser speech. The camera uses a local video stream. PDF resume extraction requires selectable text, a PDF of 5 MiB or less, and at most 30 pages. OCR and OpenAI speech are outside this release. OpenAI-mode contracts are tested with simulated provider responses. Production in-memory rate limits apply to one API process.
+
+See [deployment instructions](docs/DEPLOYMENT.md) for Vercel with Railway or Render.
+
+Run the read-only profile audit after setup to check common C: package caches and temp locations. Pass the setup start time to the script.
+
+```powershell
+.\scripts\check-c-drive.ps1 -Since $setupStarted
+```

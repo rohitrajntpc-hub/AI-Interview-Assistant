@@ -92,3 +92,31 @@ def test_openai_schema_error_retries_once(monkeypatch):
     result = evaluation.assess(OpenAIProvider("test-only", "test-model"), payload, charge=charges.append)
     assert len(calls) == len(charges) == 2
     assert result.source == "openai" and result.assessment.scores.technical_accuracy == 7
+
+
+def test_regenerates_pre_evaluation_completed_session(client):
+    from sqlalchemy import delete
+    from app.database import get_db
+    from app.main import app
+    from app.models.evaluation import Evaluation, FeedbackReport
+
+    owner, *_ = account(client)
+    headers = token(owner)
+    url = create(client, headers)
+    interview_id = url.rsplit("/", 1)[-1]
+    first = client.post(url + "/start", headers=headers).json()["current_question"]
+    assert submit(client, url, headers, first).status_code == 200
+    completed = client.post(url + "/complete", headers=headers).json()["completed_at"]
+    generator = app.dependency_overrides[get_db]()
+    database = next(generator)
+    try:
+        database.execute(delete(Evaluation))
+        database.execute(delete(FeedbackReport))
+        database.commit()
+    finally:
+        generator.close()
+    assert client.get("/reports/" + interview_id, headers=headers).status_code == 404
+    result = client.post("/ai/generate-feedback", headers=headers, json={"interview_id": interview_id})
+    assert result.status_code == 200, result.text
+    assert result.json()["completed_at"] == completed
+    assert result.json()["questions"][0]["evaluation"]["source"] == "mock"

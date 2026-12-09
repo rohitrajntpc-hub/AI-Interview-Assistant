@@ -87,3 +87,43 @@ def test_timer_and_question_cap(client, monkeypatch):
     assert late.status_code == 409
     assert "Time is up" in late.json()["detail"]
     assert client.post(expired + "/complete", headers=headers).status_code == 200
+
+
+def test_provider_failure_preserves_ready_state_and_budget(client, monkeypatch):
+    from fastapi import HTTPException
+    from app.ai.provider import MockProvider, get_provider
+    from app.core import settings
+
+    class TemporaryFailure(MockProvider):
+        source = "openai"
+        calls = 0
+
+        def generate(self, schema, instructions, payload, *, fallback, max_output=800, charge=None):
+            self.calls += 1
+            charge(4000)
+            if self.calls == 1:
+                raise HTTPException(503, "The AI provider timed out. Try again.")
+            return schema.model_validate(fallback())
+
+    provider = TemporaryFailure()
+    monkeypatch.setattr(settings, "max_ai_tokens", 9000)
+    app.dependency_overrides[get_provider] = lambda: provider
+    user, *_ = account(client)
+    headers = token(user)
+    url = create(client, headers)
+    try:
+        outage = client.post(url + "/start", headers=headers)
+        assert outage.status_code == 503
+        pending = client.get(url, headers=headers).json()
+        assert pending["status"] == "ready" and pending["current_question"] is None
+        retried = client.post(url + "/start", headers=headers)
+        assert retried.status_code == 200, retried.text
+        active = retried.json()
+        assert active["source"] == "openai"
+        blocked = submit(client, url, headers, active["current_question"])
+        assert blocked.status_code == 409
+        assert "budget" in blocked.json()["detail"]
+        assert client.get(url, headers=headers).json()["answered_questions"] == 0
+        assert client.post(url + "/complete", headers=headers).status_code == 200
+    finally:
+        app.dependency_overrides.pop(get_provider, None)

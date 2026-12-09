@@ -1,0 +1,110 @@
+import { randomUUID } from 'node:crypto'
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+function resumePDF() {
+  const stream = 'BT /F1 12 Tf 16 TL 20 700 Td (Ada Lovelace) Tj T* (Skills: Python, SQL) Tj ET'
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream',
+  ]
+  let data = '%PDF-1.4\n'
+  const entries = ['0000000000 65535 f \n']
+  objects.forEach((object, index) => {
+    entries.push(String(data.length).padStart(10, '0') + ' 00000 n \n')
+    data += String(index + 1) + ' 0 obj\n' + object + '\nendobj\n'
+  })
+  return Buffer.from(data + 'xref\n0 6\n' + entries.join('') +
+    'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + data.length + '\n%%EOF\n')
+}
+
+async function checkAccessibility(page: Page) {
+  const scanned = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+  expect(scanned.violations.map(item => ({ id: item.id, nodes: item.nodes.map(node => node.target) }))).toEqual([])
+}
+
+async function noHorizontalOverflow(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 920 })
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+}
+
+test('registers, uploads a resume, resumes an interview, and downloads feedback', async ({ page, context }, info) => {
+  const password = 'interview-e2e-password'
+  const email = 'e2e-' + randomUUID() + '@example.com'
+  await context.grantPermissions(['camera'], { origin: 'http://localhost:5180' })
+  await page.goto('/dashboard')
+  await expect(page).toHaveURL(/\/login$/)
+  await page.getByRole('link', { name: 'Create an account' }).click()
+  await page.getByLabel('Full name').fill('Ada Lovelace')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Create account' }).click()
+  try {
+    await expect(page.getByRole('heading', { name: 'Welcome back, Ada' })).toBeVisible()
+    await expect(page.getByText('Demo mode – not real AI evaluation').first()).toBeVisible()
+    await expect(page.getByText('Your practice sessions will appear here.')).toBeVisible()
+    for (const width of [360, 768, 1280]) await noHorizontalOverflow(page, width)
+    await checkAccessibility(page)
+    await page.screenshot({ path: info.outputPath('dashboard-1280.png') })
+    await page.getByRole('link', { name: 'Start an interview' }).click()
+    await page.getByLabel('Role').selectOption('Python')
+    await page.getByLabel('Duration').selectOption('10')
+    await page.getByLabel('Resume PDF').setInputFiles({ name: 'Ada.pdf', mimeType: 'application/pdf', buffer: resumePDF() })
+    await page.getByRole('button', { name: 'Upload resume' }).click()
+    await expect(page.getByText('Resume uploaded.')).toBeVisible()
+    await expect.poll(() => page.getByRole('combobox', { name: 'Resume', exact: true }).evaluate(
+      (value: HTMLSelectElement) => value.selectedOptions[0]?.text
+    )).toBe('Ada.pdf')
+    await page.getByRole('button', { name: 'Create interview' }).click()
+    await expect(page).toHaveURL(/\/interview\/[a-f0-9-]+$/)
+    await page.getByRole('button', { name: 'Begin interview' }).click()
+    await expect(page.getByText(/tell me about yourself/)).toBeVisible()
+    for (const width of [360, 768, 1280]) await noHorizontalOverflow(page, width)
+    await checkAccessibility(page)
+    await page.screenshot({ path: info.outputPath('live-1280.png') })
+    await page.getByRole('button', { name: 'Camera preview' }).click()
+    await expect(page.locator('video')).toBeVisible()
+    await page.getByRole('button', { name: 'Stop camera' }).click()
+    await expect(page.locator('video')).toHaveCount(0)
+    await page.getByLabel('Your answer').fill('I have built services in Python and helped my team improve our test coverage.')
+    await page.getByRole('button', { name: 'Send answer' }).click()
+    await expect(page.getByText('Technical · Question 2')).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('Technical · Question 2')).toBeVisible()
+    await page.getByLabel('Your answer').fill('I use generators for lazy iteration, wrap I/O with error handling, and test empty input.')
+    await page.getByRole('button', { name: 'Send answer' }).click()
+    await expect(page.getByText('Follow-up · Question 3')).toBeVisible()
+    await page.getByRole('button', { name: 'End interview', exact: true }).click()
+    await page.getByRole('button', { name: 'End and view report' }).click()
+    await expect(page.getByRole('heading', { name: 'Interview Completed' })).toBeVisible()
+
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download PDF' }).click()
+    const download = await downloadPromise
+    expect(download.suggestedFilename()).toMatch(/^interview-feedback-.*\.pdf$/)
+    expect(await download.failure()).toBeNull()
+    await download.saveAs(info.outputPath('report.pdf'))
+    await page.getByText('Question 2 · technical').click()
+    await expect(page.locator('.candidate-answer').filter({ hasText: /^I use generators for lazy iteration/ })).toBeVisible()
+    for (const width of [1280, 768, 360]) await noHorizontalOverflow(page, width)
+    await checkAccessibility(page)
+    await page.screenshot({ path: info.outputPath('report-360.png'), fullPage: true })
+    await page.getByRole('button', { name: 'Open navigation' }).click()
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: 'Open navigation' })).toBeFocused()
+    await page.getByRole('link', { name: 'Try Again' }).click()
+    await expect(page.getByLabel('Role')).toHaveValue('Python')
+  } finally {
+    const refreshed = await context.request.post('http://localhost:8010/auth/refresh')
+    if (refreshed.ok()) {
+      const token = (await refreshed.json()).access_token
+      await context.request.delete('http://localhost:8010/auth/me', {
+        headers: { Authorization: 'Bearer ' + token }, data: { password },
+      })
+    }
+  }
+})

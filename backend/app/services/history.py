@@ -2,6 +2,7 @@ from fastapi import HTTPException
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core import settings
 from app.models.interview import Interview
 from app.schemas.interview import Dashboard, InterviewSummary
 
@@ -38,13 +39,14 @@ def dashboard(db: Session, user_id: str) -> Dashboard:
         func.count(Interview.id),
         func.sum(case((Interview.status == "completed", 1), else_=0)),
         func.sum(case((Interview.status == "active", 1), else_=0)),
-        func.avg(Interview.overall),
+        func.avg(case((Interview.source == settings.ai_mode, Interview.overall), else_=None)),
     ).where(Interview.user_id == user_id)).one()
     trend = list(db.scalars(select(Interview).where(
         Interview.user_id == user_id, Interview.status == "completed", Interview.overall.is_not(None),
+        Interview.source == settings.ai_mode,
     ).order_by(Interview.completed_at.desc(), Interview.id.desc()).limit(10)))
     return Dashboard(
-        total=total, completed=completed or 0, active=active or 0,
+        source=settings.ai_mode, total=total, completed=completed or 0, active=active or 0,
         average_score=round(score, 1) if score is not None else None,
         recent=[InterviewSummary.model_validate(row) for row in list_interviews(db, user_id, limit=5)],
         trend=[InterviewSummary.model_validate(row) for row in reversed(trend)],

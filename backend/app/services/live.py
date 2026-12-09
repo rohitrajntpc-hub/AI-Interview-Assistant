@@ -39,7 +39,7 @@ def view(db: Session, interview: Interview) -> InterviewDetail:
     count = db.scalar(select(func.count(InterviewAnswer.id)).join(InterviewQuestion).where(
         InterviewQuestion.interview_id == interview.id))
     return InterviewDetail(
-        **InterviewSummary.model_validate(interview).model_dump(),
+        **InterviewSummary.model_validate(interview).model_dump(exclude={"source"}),
         source=row.source if row else settings.ai_mode, phase=row.phase if row else "profile_analysis",
         current_question=QuestionView.model_validate(question) if question else None,
         planned_questions=(row.asked + len(row.pending)) if row else 0,

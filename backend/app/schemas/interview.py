@@ -21,6 +21,7 @@ class InterviewSummary(BaseModel):
     status: Status
     resume_id: str | None = None
     overall: float | None = None
+    source: Literal["mock", "openai"] | None = None
     created_at: datetime
     completed_at: datetime | None = None
 
@@ -32,6 +33,7 @@ class InterviewSummary(BaseModel):
 
 
 class Dashboard(BaseModel):
+    source: Literal["mock", "openai"]
     total: int
     completed: int
     active: int

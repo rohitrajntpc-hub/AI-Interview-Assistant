@@ -1,0 +1,47 @@
+# Deployment
+
+Deploy the React build to Vercel and the FastAPI service and PostgreSQL to Railway or Render. Use a single API replica with a persistent volume for private files and the in-process rate limiter. Run the Windows setup locally before connecting the repository to hosting providers.
+
+## 1. FastAPI and PostgreSQL
+
+For **Railway**, create a PostgreSQL service, then connect this repository as a second service with Root Directory `/backend`. The Dockerfile is detected from that root. Add a volume mounted at `/srv/data` and use the private database service's `DATABASE_URL` as a service-variable reference. Enable a public API domain and configure the HTTP health check path as `/health`. [Railway PostgreSQL](https://docs.railway.com/databases/postgresql) · [Volumes](https://docs.railway.com/volumes) · [Health checks](https://docs.railway.com/deployments/healthchecks).
+
+For **Render**, create a Render PostgreSQL database, then add a Docker Web Service from the repository. Set Root Directory to `backend` and let Render use the Dockerfile in that directory. Set `DATABASE_URL` to the internal PostgreSQL URL. Attach a persistent disk to the API service at `/srv/data` and set Health Check Path to `/health`. [Render Docker services](https://render.com/docs/docker) · [Persistent disks](https://render.com/docs/disks) · [Health checks](https://render.com/docs/health-checks).
+
+The Docker start command applies Alembic migrations before booting Uvicorn on the platform's assigned `PORT`. Add backend environment settings in the host's secret manager.
+
+| Setting | Value |
+| --- | --- |
+| `APP_ENV` | `production` |
+| `DATABASE_URL` | The private/internal PostgreSQL connection string |
+| `JWT_SECRET` | A new secret generated for this deployment |
+| `DATA_DIR` | `/srv/data`; uploads, PDFs, and log directories default to subdirectories |
+| `CORS_ORIGINS` | The exact frontend origin, such as `https://app.example.com` |
+| `COOKIE_SECURE` | `true` |
+| `COOKIE_SAMESITE` | `lax` for the same-site configurations below |
+| `COOKIE_PATH` | `/auth` for direct API calls, or `/api/auth` behind the Vercel rewrite |
+| `AI_MODE` | `mock` initially, or `openai` with an `OPENAI_API_KEY` |
+| `OPENAI_MODEL` | A text model enabled for your OpenAI project. Defaults to `gpt-4o-mini`. |
+
+The Windows `.env` contains local database credentials and D: paths. Set deployment values directly in the hosting dashboards.
+
+## 2. Vercel frontend
+
+Import the repository with Root Directory `frontend`, Vite as the framework, Build Command `npm run build`, and Output Directory `dist`. The checked-in SPA rewrite supports refreshing a nested React Router route.
+
+For custom domains on the same site, set `VITE_API_URL=https://api.example.com`, use a frontend origin such as `https://app.example.com`, and set the backend's `CORS_ORIGINS` to that frontend origin.
+
+For a `vercel.app` frontend and an API at a different site, serve the API through Vercel so the browser can send refresh cookies on the same origin. Set `VITE_API_URL=/api`. Add the first rewrite below to `frontend/vercel.json`, substituting the backend host. Set `COOKIE_PATH=/api/auth` and use the Vercel frontend origin in `CORS_ORIGINS`. [Vercel rewrites](https://vercel.com/docs/routing/rewrites).
+
+```json
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://api.example.com/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
+```
+
+## 3. Verify the deployed flow
+
+Check `/health` on the public API, then register through the frontend and refresh a protected route to verify cookie exchange. Upload a small text PDF, complete an interview, and re-download its report after an API restart to verify persistence. Test in demo mode before enabling real OpenAI calls. Back up both PostgreSQL and the private file volume.

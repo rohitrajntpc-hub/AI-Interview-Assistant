@@ -38,7 +38,7 @@ CurrentUser = Annotated[User, Depends(current_user)]
 
 
 def clear_cookie(response: Response):
-    response.delete_cookie("interview_refresh", path="/auth", secure=settings.cookie_secure,
+    response.delete_cookie("interview_refresh", path=settings.cookie_path, secure=settings.cookie_secure,
                            httponly=True, samesite=settings.cookie_samesite)
 
 
@@ -46,7 +46,7 @@ def signed_in(response: Response, db: Session, user: User) -> AuthResult:
     token = auth.issue_refresh(db, user)
     db.commit()
     response.set_cookie("interview_refresh", token, httponly=True, secure=settings.cookie_secure,
-                        samesite=settings.cookie_samesite, path="/auth",
+                        samesite=settings.cookie_samesite, path=settings.cookie_path,
                         max_age=int(auth.REFRESH_TTL.total_seconds()))
     return AuthResult(access_token=auth.access_token(user.id), user=auth.profile(user))
 

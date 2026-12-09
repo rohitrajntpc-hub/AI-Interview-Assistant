@@ -48,6 +48,7 @@ async def request_log(request: Request, call_next):
         response = await call_next(request)
         status = response.status_code
         response.headers["X-Request-ID"] = request_id
+        response.headers.setdefault("Cache-Control", "no-store")
         return response
     finally:
         route = request.scope.get("route")

@@ -2,8 +2,7 @@ param(
     [string]$Python = '',
     [string]$PostgresBin = 'D:\PostgreSQL\18\bin',
     [switch]$InstallBrowsers,
-    [switch]$ExternalPostgres,
-    [switch]$SkipMigrations
+    [switch]$ExternalPostgres
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\env-dev.ps1"
@@ -72,8 +71,6 @@ try {
         Invoke-Checked npm.cmd @($command)
         if ($InstallBrowsers) { Invoke-Checked npx.cmd @('playwright','install','chromium') }
     } finally { Pop-Location }
-    if (-not $SkipMigrations) {
-        Push-Location backend
-        try { Invoke-Checked $venv @('-m','alembic','upgrade','head') } finally { Pop-Location }
-    }
+    Push-Location backend
+    try { Invoke-Checked $venv @('-m','alembic','upgrade','head') } finally { Pop-Location }
 } finally { Pop-Location }

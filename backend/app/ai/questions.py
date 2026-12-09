@@ -1,9 +1,9 @@
 import re
 
-from fastapi import HTTPException
+from pydantic import Field, create_model
 
 from app.ai.provider import Charge, LLMProvider
-from app.schemas.live import FollowUp, QuestionPlan
+from app.schemas.live import FollowUp, Prompt, QuestionPlan
 
 ROLE_TOPICS = {
     "Python": ("Python iterators and generators", "processing a stream of records"),
@@ -63,16 +63,16 @@ def mock_prompts(profile: dict, kinds: list[str]) -> list[str]:
 
 def build_plan(provider: LLMProvider, profile: dict, cap: int, charge: Charge | None = None) -> list[dict]:
     kinds = categories(profile["duration"], cap)
+    schema = create_model("RoleQuestionPlan", __base__=QuestionPlan,
+                          prompts=(list[Prompt], Field(min_length=len(kinds), max_length=len(kinds))))
     result = provider.generate(
-        QuestionPlan,
+        schema,
         "Write exactly one distinct, concise interview question for each category in the given order. "
         "Use the role, level, difficulty and language, and reference supplied projects only when relevant. "
         "Avoid personal or protected characteristics. Do not include answers or an introduction.",
         {**profile, "categories_in_order": kinds}, fallback=lambda: {"prompts": mock_prompts(profile, kinds)},
         max_output=min(2200, 250 + 125 * len(kinds)), charge=charge,
     )
-    if len(result.prompts) != len(kinds) or len({prompt.casefold() for prompt in result.prompts}) != len(kinds):
-        raise HTTPException(503, "The question plan was incomplete. Try again.")
     return [{"category": "intro", "prompt": INTRO, "is_follow_up": False}] + [
         {"category": kind, "prompt": prompt, "is_follow_up": False}
         for kind, prompt in zip(kinds, result.prompts, strict=True)

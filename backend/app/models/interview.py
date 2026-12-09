@@ -1,9 +1,10 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, ForeignKey, Index, Integer, String, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import DateTime, Float, ForeignKey, Index, Integer, String, func, select
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from app.models import Base, new_id
+from app.models.live import InterviewSession
 
 
 class Interview(Base):
@@ -21,3 +22,7 @@ class Interview(Base):
     overall: Mapped[float | None] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    source = column_property(
+        select(InterviewSession.source).where(InterviewSession.interview_id == id).correlate_except(InterviewSession).scalar_subquery()
+    )

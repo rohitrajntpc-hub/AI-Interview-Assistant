@@ -8,7 +8,7 @@ from app.core import settings
 from app.core.rate_limit import RateLimiter
 from app.database import get_db
 from app.models import User
-from app.schemas.auth import AuthResult, Login, Profile, ProfilePatch, Register
+from app.schemas.auth import AuthResult, Login, Profile, ProfilePatch, Register, DeleteAccount
 from app.services import auth
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -86,3 +86,9 @@ def update_me(payload: ProfilePatch, user: CurrentUser, db: DB) -> Profile:
         setattr(user.profile, key, value)
     db.commit()
     return auth.profile(user)
+
+
+@router.delete("/me", status_code=204, dependencies=[auth_limit, Depends(require_origin)])
+def delete_account(payload: DeleteAccount, response: Response, user: CurrentUser, db: DB):
+    auth.delete_account(db, user, payload.password)
+    clear_cookie(response)

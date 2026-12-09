@@ -59,3 +59,7 @@ def health(db: DB):
 
 
 app.include_router(auth_router)
+
+from app.api.interviews import router as interview_router
+
+app.include_router(interview_router)

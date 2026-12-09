@@ -40,3 +40,9 @@ class Profile(BaseModel):
 class AuthResult(BaseModel):
     access_token: str
     user: Profile
+
+
+class DeleteAccount(BaseModel):
+    password: str = Field(min_length=8, max_length=72)
+
+    _bcrypt_length = field_validator("password")(Login.bcrypt_length.__func__)

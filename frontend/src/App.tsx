@@ -3,6 +3,9 @@ import { ErrorBox, Loading, PageHeading } from './components/UI'
 import { useAuth } from './context/Auth'
 import { Workspace } from './layouts/Workspace'
 import { SignIn } from './pages/SignIn'
+import { Dashboard } from './pages/Dashboard'
+import { History } from './pages/History'
+import { Account } from './pages/Account'
 
 function Gate({ privateRoute }: { privateRoute: boolean }) {
   const { user, loading, connectionError, retry } = useAuth()
@@ -21,12 +24,12 @@ export function App() {
     </Route>
     <Route element={<Gate privateRoute />}>
       <Route element={<Workspace />}>
-        <Route path="/dashboard" element={<PageHeading title="Dashboard" />} />
+        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/interviews/new" element={<PageHeading title="Start Interview" />} />
-        <Route path="/interviews" element={<PageHeading title="My Interviews" />} />
-        <Route path="/reports" element={<PageHeading title="Feedback Reports" />} />
-        <Route path="/profile" element={<PageHeading title="Profile" />} />
-        <Route path="/settings" element={<PageHeading title="Settings" />} />
+        <Route path="/interviews" element={<History />} />
+        <Route path="/reports" element={<History key="reports" reports />} />
+        <Route path="/profile" element={<Account key="profile" />} />
+        <Route path="/settings" element={<Account key="settings" settings />} />
       </Route>
     </Route>
     <Route path="*" element={<Navigate to="/dashboard" replace />} />

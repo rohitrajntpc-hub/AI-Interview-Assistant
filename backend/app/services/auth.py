@@ -87,3 +87,10 @@ def revoke_refresh(db: Session, raw: str | None):
 def profile(user: User) -> Profile:
     return Profile(id=user.id, email=user.email, name=user.profile.name, voice=user.profile.voice,
                    language=user.profile.language, theme=user.profile.theme)
+
+
+def delete_account(db: Session, user: User, password: str):
+    if not bcrypt.checkpw(password.encode(), user.password_hash.encode()):
+        raise HTTPException(400, "Password is incorrect.")
+    db.delete(user)
+    db.commit()

@@ -78,3 +78,46 @@ input, select, textarea { width: 100%; color: var(--ink); background: var(--surf
   .account-tools { gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+.dashboard-hero { display: flex; align-items: center; justify-content: space-between; position: relative; overflow: hidden; color: white; background: linear-gradient(115deg,#5031cb,#6849e7 72%,#7858f0); border-radius: 20px; padding: clamp(22px,4vw,38px); margin-bottom: 20px; }
+.dashboard-hero h2 { font-size: clamp(1.45rem,3vw,2.05rem); }
+.dashboard-hero p { color: #f7f0ff; margin: 6px 0 18px; }
+.hero-button { background: white; color: #4b2cbd; }
+.hero-art { display: grid; position: relative; place-items: center; margin-right: clamp(0px,4vw,55px); width: 140px; height: 140px; color: #fff; flex-shrink: 0; }
+.hero-art::after, .hero-art::before, .hero-art span { content: ""; position: absolute; border: 1px solid #ffffff55; border-radius: 50%; inset: 0; }
+.hero-art::before { inset: -15px; }
+.hero-art::after { inset: -34px; }
+.hero-art span { inset: -54px; }
+.stat-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; margin: 0 0 20px; }
+.stat { padding: 17px; }
+.stat dt { display: flex; align-items: center; gap: 9px; color: var(--muted); font-weight: 650; font-size: .87rem; }
+.stat dd { margin: 12px 0 0; font-size: 1.65rem; line-height: 1; font-weight: 800; letter-spacing: -.04em; }
+.tile-icon { display: inline-grid; place-items: center; width: 37px; height: 37px; flex: 0 0 37px; border-radius: 11px; color: #6135c1; background: #efe8ff; }
+.tile-green { color: #216346; background: #dff4e9; }
+.tile-blue { color: #2a54a7; background: #e3edff; }
+.tile-orange { color: #8e4219; background: #fbeadb; }
+.dashboard-columns { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: 18px; }
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; }
+.section-head h2, .section-head a { display: flex; align-items: center; gap: 7px; }
+.section-head a { color: var(--accent); font-size: .85rem; font-weight: 700; white-space: nowrap; }
+.empty-inline { min-height: 146px; display: grid; align-content: center; justify-items: center; gap: 9px; text-align: center; color: var(--accent); }
+.interview-list { list-style: none; margin: 0; padding: 0; }
+.interview-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 13px 0; }
+.interview-list li + li { border-top: 1px solid var(--line); }
+.interview-role { flex: 1 1 124px; min-width: 0; }
+.interview-role p, .interview-date { font-size: .82rem; color: var(--muted); }
+.interview-score { font-weight: 750; font-variant-numeric: tabular-nums; }
+.status-chip { display: inline-flex; font-size: .76rem; font-weight: 750; background: #eee9ff; color: #5936ae; padding: .26rem .58rem; border-radius: 20px; white-space: nowrap; }
+.status-active { background: #e4eeff; color: #264f9a; }
+.status-completed { background: #e0f3e9; color: #1d6547; }
+.interview-actions, .button-row, .pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.interview-actions .icon-button { width: 36px; height: 36px; }
+.pagination { justify-content: flex-end; margin: 16px 0; }
+.filters { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.report-filters { grid-template-columns: 1.6fr 1fr 1fr; }
+.account-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 18px; }
+.notice { background: #e0f3e9; color: #1c6245; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+.chart { min-width: 0; }
+@media (max-width: 1110px) { .dashboard-columns { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .stat-grid, .filters, .report-filters { grid-template-columns: repeat(2,minmax(0,1fr)); } .account-grid { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .hero-art { display: none; } .stat dt { align-items: flex-start; flex-direction: column; } .filters { grid-template-columns: 1fr; } .interview-actions { flex-basis: 100%; } }

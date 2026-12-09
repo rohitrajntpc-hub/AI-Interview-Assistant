@@ -87,6 +87,13 @@ test('registers, resumes and downloads feedback with ' + persona.name + ' (' + p
     await page.getByRole('button', { name: 'Switch to Voice' }).click()
     await expect(page.getByRole('button', { name: 'Speak', exact: true })).toBeVisible()
     await page.getByLabel('Your Response').fill('I have built services in Python and helped my team improve our test coverage.')
+    if (persona.id === 'sofia') {
+      await page.setViewportSize({ width: 1280, height: 960 })
+      await page.getByRole('link', { name: 'My Interviews', exact: true }).click()
+      await expect(page.getByRole('alertdialog', { name: 'Leave this interview?' })).toBeVisible()
+      await page.getByRole('button', { name: 'Keep editing' }).click()
+      await expect(page.getByLabel('Your Response')).toHaveValue(/I have built services/)
+    }
     await page.getByRole('button', { name: 'Send Answer' }).click()
     await expect(page.getByText('Technical · Question 2')).toBeVisible()
     await page.reload()
@@ -118,6 +125,15 @@ test('registers, resumes and downloads feedback with ' + persona.name + ' (' + p
     await expect(page.getByRole('button', { name: 'Notifications, interview activity available' })).toBeVisible()
     await expect(page.getByText('Average score', { exact: true })).toBeVisible()
     await captureResponsive(page, 'dashboard', name => info.outputPath(name))
+    if (persona.id === 'sofia') {
+      await context.clearCookies()
+      await page.goto('/interviews/new?entry=deep-link')
+      await expect(page).toHaveURL(/\/login$/)
+      await page.getByLabel('Email').fill(email)
+      await page.getByLabel('Password').fill(password)
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await expect(page).toHaveURL(/\/interviews\/new\?entry=deep-link$/)
+    }
   } finally {
     const refreshed = await context.request.post('http://localhost:8010/auth/refresh')
     if (refreshed.ok()) {

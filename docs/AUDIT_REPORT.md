@@ -54,3 +54,12 @@ The migration was tested through upgrade, downgrade, legacy-row checks, and full
 | --- | --- | --- | --- | --- | --- |
 | A11 | Medium | backend/app/api/interviews.py:40 | Resume ownership was read without serializing against resume deletion. | Pending | Ownership and PostgreSQL migration tests |
 | A12 | Medium | backend/app/main.py:59 | Health and readiness shared only a database-dependent endpoint and DB failures were generic 500s. | Pending | Probe regression |
+
+## Phase 3 — frontend review
+
+Reviewed route gates and auth context, Axios error/retry handling, navigation and layout, dashboard and score chart, interview history, setup and resume manager, profile and settings, live interview controls and recognition internals, and report export and detail. TypeScript strict mode was already enabled. Red-state coverage was added for lost deep links, discarding a live draft without confirmation, and late refresh after sign-out. The earlier persona browser tests already exercised both layouts, camera release, mute persistence, and route reload.
+
+| ID | Severity | Baseline location | Root cause | Fix | Verification |
+| --- | --- | --- | --- | --- | --- |
+| A13 | Low | frontend/src/App.tsx:6 | The route table imported most page code eagerly. | Pending | Production bundle report |
+| A14 | Low | frontend/src/pages/History.tsx:17 | Search keystrokes started requests without aborting superseded queries. | Pending | Frontend and browser suite |

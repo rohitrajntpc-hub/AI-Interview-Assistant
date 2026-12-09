@@ -1,8 +1,8 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 Role = Literal["Python", "Java", "C++", "Full Stack", "Frontend", "Backend", "Data Analyst",
                "ML Engineer", "GenAI Engineer", "Software Engineer"]
@@ -23,6 +23,12 @@ class InterviewSummary(BaseModel):
     overall: float | None = None
     created_at: datetime
     completed_at: datetime | None = None
+
+
+    @field_validator("created_at", "completed_at", mode="after")
+    @classmethod
+    def utc_timestamp(cls, value: datetime | None) -> datetime | None:
+        return value.replace(tzinfo=timezone.utc) if value is not None and value.tzinfo is None else value
 
 
 class Dashboard(BaseModel):

@@ -132,3 +132,44 @@ input, select, textarea { width: 100%; color: var(--ink); background: var(--surf
 .resume-list details p { font-size: .86rem; margin: 4px 0 8px; }
 .resume-list .icon-button { flex-shrink: 0; }
 @media (max-width: 760px) { .setup-grid { grid-template-columns: 1fr; } }
+
+.live-grid { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(230px,1fr); gap: 18px; align-items: start; }
+.live-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.timer { color: var(--accent); background: var(--tint); border-radius: 100px; padding: .38rem .65rem; display: flex; align-items: center; gap: 7px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.avatar-scene { position: relative; display: grid; place-items: center; min-height: 230px; isolation: isolate; overflow: hidden; border-radius: 16px; background: radial-gradient(ellipse at 50% 54%,#d7c5ff 0,#eae1ff 52%,#f7f3ff 100%); }
+.avatar-orbit { position: absolute; border: 1px solid #9270e844; border-radius: 50%; width: 290px; height: 290px; }
+.orbit-small { width: 212px; height: 212px; }
+.avatar-star { color: #744fe5; position: absolute; font-size: 1.65rem; }
+.star-one { top: 29%; left: calc(50% - 106px); }
+.star-two { bottom: 23%; right: calc(50% - 106px); font-size: 1.05rem; }
+.avatar-robot { position: relative; width: 126px; height: 145px; margin-top: 6px; }
+.robot-shell { position: absolute; inset: 23px 0 auto; height: 94px; background: linear-gradient(150deg,#fff 17%,#eee9ff 64%,#9d79f0); border-radius: 39px; box-shadow: 0 12px 22px #6540bb55, inset 2px 2px 5px #fff; display: grid; place-items: center; z-index: 1; }
+.robot-visor { width: 94px; height: 64px; display: grid; place-content: center; gap: 9px; background: linear-gradient(155deg,#2f2459,#17132f); border: 2px solid #ac90ee; border-radius: 27px; }
+.robot-eyes { display: flex; gap: 22px; }
+.robot-eyes i { display: block; background: #a68dff; width: 9px; height: 15px; border-radius: 8px; box-shadow: 0 0 13px #a68dff; }
+.robot-mouth { width: 12px; height: 3px; border-radius: 4px; background: #c5aaff; justify-self: center; }
+.robot-ear { position: absolute; top: 52px; width: 18px; height: 38px; border-radius: 14px; background: #6e45d6; }
+.ear-left { left: -10px; }
+.ear-right { right: -10px; }
+.robot-antenna { position: absolute; top: 7px; left: calc(50% - 2px); width: 4px; height: 20px; background: #7c52e3; }
+.robot-antenna::before { content: ""; position: absolute; top: -4px; left: -4px; width: 12px; height: 12px; border-radius: 50%; background: #764ae5; box-shadow: 0 0 15px #8255fb; }
+.robot-body { position: absolute; top: 106px; left: 27px; width: 72px; height: 38px; border-radius: 16px 16px 29px 29px; background: linear-gradient(130deg,#eee7ff,#a480ee); display: grid; place-items: center; }
+.robot-body i { width: 10px; height: 10px; border-radius: 50%; background: #623bd0; }
+.camera-panel video { width: min(220px,100%); display: block; margin: 9px 0; border-radius: 12px; background: #17132f; }
+.current-question { padding: 16px; background: var(--tint); border-radius: 14px; margin: 0 0 16px; }
+.current-question p { color: var(--accent); font-weight: 700; margin-bottom: 5px; font-size: .86rem; }
+.current-question h3 { font-size: 1.12rem; line-height: 1.45; overflow-wrap: anywhere; }
+.input-mode { display: flex; flex-wrap: wrap; gap: 7px; }
+.input-mode [aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+.live-end { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 18px; }
+.flow-card ol { padding: 0; margin: 18px 0 8px; list-style: none; }
+.flow-card li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 46px; color: var(--muted); }
+.flow-card li:not(:last-child)::after { content: ""; position: absolute; left: 11px; top: 34px; height: 23px; width: 2px; background: var(--line); }
+.flow-dot { width: 24px; height: 24px; border: 2px solid var(--line); border-radius: 50%; display: grid; place-items: center; color: var(--accent); }
+.flow-current { color: var(--ink) !important; }
+.flow-current .flow-dot { border-color: var(--accent); }
+.flow-dot b { width: 9px; height: 9px; background: var(--accent); border-radius: 50%; }
+.flow-count { margin-top: 12px; }
+.flow-count progress { width: 100%; accent-color: var(--accent); }
+.flow-count p { font-size: .85rem; }
+@media (max-width: 780px) { .live-grid { grid-template-columns: 1fr; } }

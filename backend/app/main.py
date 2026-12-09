@@ -12,6 +12,7 @@ from sqlalchemy import text
 from app.api.auth import DB, router as auth_router
 from app.api.interviews import router as interview_router
 from app.api.resumes import router as resume_router
+from app.api.live import router as live_router
 from app.core import settings
 
 logger = logging.getLogger("interview.requests")
@@ -64,3 +65,4 @@ app.include_router(auth_router)
 
 app.include_router(interview_router)
 app.include_router(resume_router)
+app.include_router(live_router)

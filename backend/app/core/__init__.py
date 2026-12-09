@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     openai_model: str = "gpt-4o-mini"
     max_questions: int = Field(default=12, ge=2, le=24)
-    max_ai_tokens: int = Field(default=18000, ge=3000, le=150000)
+    max_ai_tokens: int = Field(default=90000, ge=3000, le=150000)
     enable_openai_speech: bool = False
 
     @model_validator(mode="after")

@@ -6,7 +6,8 @@ from fastapi import APIRouter, Query
 from app.api.auth import CurrentUser, DB
 from app.schemas.interview import Dashboard, InterviewCreate, InterviewSummary, Role, Status
 from app.models.interview import Interview
-from app.services import history, resumes
+from app.schemas.live import InterviewDetail
+from app.services import history, live, resumes
 
 router = APIRouter(tags=["interviews"])
 
@@ -30,8 +31,8 @@ def interviews(
 
 
 @router.get("/interviews/{interview_id}")
-def interview(interview_id: UUID, db: DB, user: CurrentUser) -> InterviewSummary:
-    return InterviewSummary.model_validate(history.owned_interview(db, user.id, str(interview_id)))
+def interview(interview_id: UUID, db: DB, user: CurrentUser) -> InterviewDetail:
+    return live.view(db, history.owned_interview(db, user.id, str(interview_id)))
 
 
 @router.post("/interviews/create", status_code=201)

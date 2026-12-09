@@ -1,0 +1,95 @@
+import re
+
+from fastapi import HTTPException
+
+from app.ai.provider import Charge, LLMProvider
+from app.schemas.live import FollowUp, QuestionPlan
+
+ROLE_TOPICS = {
+    "Python": ("Python iterators and generators", "processing a stream of records"),
+    "Java": ("Java collections and type safety", "a service that manages concurrent requests"),
+    "C++": ("RAII and smart pointers", "a memory-sensitive parser"),
+    "Full Stack": ("API caching and invalidation", "a workflow spanning a browser and an API"),
+    "Frontend": ("React rendering and state ownership", "an accessible form with asynchronous validation"),
+    "Backend": ("database transactions and isolation", "an API endpoint receiving duplicate requests"),
+    "Data Analyst": ("SQL window functions", "a dashboard with conflicting metric definitions"),
+    "ML Engineer": ("data leakage and offline validation", "a model with performance drift"),
+    "GenAI Engineer": ("retrieval quality and grounded generation", "a document question-answering system"),
+    "Software Engineer": ("software interfaces and invariants", "a feature with competing reliability and latency goals"),
+}
+INTRO = "Hi, I’m your AI interviewer. To start, tell me about yourself and what drew you to this role."
+CATEGORIES = ("technical", "project", "behavioral", "dsa", "situational", "hr")
+
+
+def categories(duration: int, cap: int) -> list[str]:
+    count = min(cap, {10: 4, 15: 5, 20: 6, 30: 8, 45: 10}[duration])
+    return [CATEGORIES[index % len(CATEGORIES)] for index in range(count - 1)]
+
+
+def resume_context(details: dict | None) -> dict:
+    return {field: [value[:130] for value in values[:3]]
+            for field in ("skills", "projects", "experience", "education")
+            if (values := (details or {}).get(field))}
+
+
+def mock_prompts(profile: dict, kinds: list[str]) -> list[str]:
+    technical, problem = ROLE_TOPICS[profile["role"]]
+    context = profile["resume"]
+    project = next(iter(context.get("projects", [])), "")
+    constraint = {"Easy": "Walk through a small example.", "Medium": "Explain a trade-off.",
+                  "Hard": "Account for a failure mode and defend your trade-offs."}[profile["difficulty"]]
+    ownership = {"Entry": "your own contribution", "Mid": "your decisions and their impact",
+                 "Senior": "how you coordinated others and measured impact"}[profile["level"]]
+    bank = {
+        "technical": [f"Explain how you would apply {technical}. {constraint}",
+                      f"How would you test and troubleshoot {technical} in a production system?"],
+        "project": [f"Tell me about {project or 'a project you worked on'}. Describe {ownership}.",
+                    f"How would you approach {problem}? What would you do first?"],
+        "behavioral": ["Tell me about a time you received difficult feedback. What did you change afterward?",
+                       "Tell me about a time you disagreed with a teammate. What was the outcome?"],
+        "dsa": ["How would you find duplicate values in a stream? Explain your data structure and its complexity.",
+                "How would you determine whether two strings contain the same characters with the same counts?"],
+        "situational": [f"Imagine you are responsible for {problem}. A stakeholder changes the requirements late. What do you do?"],
+        "hr": [f"What interests you about a {profile['role']} role, and what skill are you currently developing?"],
+    }
+    occurrences: dict[str, int] = {}
+    prompts = []
+    for kind in kinds:
+        index = occurrences.get(kind, 0)
+        prompts.append(bank[kind][index % len(bank[kind])])
+        occurrences[kind] = index + 1
+    return prompts
+
+
+def build_plan(provider: LLMProvider, profile: dict, cap: int, charge: Charge | None = None) -> list[dict]:
+    kinds = categories(profile["duration"], cap)
+    result = provider.generate(
+        QuestionPlan,
+        "Write exactly one distinct, concise interview question for each category in the given order. "
+        "Use the role, level, difficulty and language, and reference supplied projects only when relevant. "
+        "Avoid personal or protected characteristics. Do not include answers or an introduction.",
+        {**profile, "categories_in_order": kinds}, fallback=lambda: {"prompts": mock_prompts(profile, kinds)},
+        max_output=min(2200, 250 + 125 * len(kinds)), charge=charge,
+    )
+    if len(result.prompts) != len(kinds) or len({prompt.casefold() for prompt in result.prompts}) != len(kinds):
+        raise HTTPException(503, "The question plan was incomplete. Try again.")
+    return [{"category": "intro", "prompt": INTRO, "is_follow_up": False}] + [
+        {"category": kind, "prompt": prompt, "is_follow_up": False}
+        for kind, prompt in zip(kinds, result.prompts, strict=True)
+    ]
+
+
+def build_follow_up(provider: LLMProvider, profile: dict, previous: dict, charge: Charge) -> dict:
+    def mock_follow_up():
+        words = re.findall(r"[\w+-]+", previous["answer"])
+        excerpt = " ".join(words[:6])
+        skill = next(iter(profile["resume"].get("skills", [])), "")
+        topic = f" How could {skill} help?" if skill else " What would you check first?"
+        return {"prompt": f"You mentioned “{excerpt}”. Can you walk me through a concrete example?{topic}"}
+
+    output = provider.generate(
+        FollowUp, "Ask one focused follow-up about the previous answer. Probe a decision, missing detail, "
+        "or practical example. Use the resume context only when it helps. Match the requested language.",
+        {**profile, "previous": previous}, fallback=mock_follow_up, max_output=280, charge=charge,
+    )
+    return {"category": previous["category"], "prompt": output.prompt, "is_follow_up": True}

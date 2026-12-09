@@ -1,0 +1,20 @@
+import { motion, useReducedMotion } from 'framer-motion'
+
+export function InterviewAvatar({ speaking }: { speaking: boolean }) {
+  const reduceMotion = useReducedMotion()
+  return <div className="avatar-scene" aria-hidden="true">
+    <span className="avatar-orbit orbit-large" /><span className="avatar-orbit orbit-small" />
+    <span className="avatar-star star-one">✦</span><span className="avatar-star star-two">✦</span>
+    <motion.div className="avatar-robot" animate={reduceMotion ? undefined : { y: [0, -8, 0] }}
+      transition={{ repeat: Infinity, duration: 4, ease: 'easeInOut' }}>
+      <div className="robot-antenna" />
+      <div className="robot-ear ear-left" /><div className="robot-ear ear-right" />
+      <div className="robot-shell"><div className="robot-visor">
+        <div className="robot-eyes"><i /><i /></div>
+        <motion.div className="robot-mouth" animate={speaking && !reduceMotion ? { scaleY: [1, 2, 1] } : { scaleY: 1 }}
+          transition={{ repeat: speaking && !reduceMotion ? Infinity : 0, duration: .55 }} />
+      </div></div>
+      <div className="robot-body"><i /></div>
+    </motion.div>
+  </div>
+}

@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, Clock3, Code2, FileText, Gauge, Layers3 } from 'lucide-react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Empty, ErrorBox, Loading, PageHeading } from '../components/UI'
+import { ErrorBox, Loading, PageHeading } from '../components/UI'
 import { ResumeManager, useResumes } from '../components/ResumeManager'
 import { api, errorText } from '../services/api'
 import { difficulties, levels, roles, type Interview } from '../services/interviews'
@@ -74,13 +74,4 @@ export function Setup() {
       retry && previous.isError ? <><ErrorBox message={errorText(previous.error)} retry={() => previous.refetch()} /> <Link className="button secondary" to="/interviews/new">Set up a new interview</Link></> :
       <SetupForm key={retry ?? 'new'} previous={previous.data} />}
   </>
-}
-
-export function Ready() {
-  const id = useParams().id ?? null
-  const interview = useInterview(id)
-  if (interview.isPending) return <Loading />
-  if (interview.isError) return <ErrorBox message={errorText(interview.error)} retry={() => interview.refetch()} />
-  return <><PageHeading title={interview.data.role + ' interview'} />
-    <Empty title="Your session is ready" detail={interview.data.level + ' · ' + interview.data.difficulty + ' · ' + interview.data.duration + ' minutes'} action="My Interviews" to="/interviews" /></>
 }

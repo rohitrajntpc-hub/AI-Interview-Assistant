@@ -115,8 +115,8 @@ function Timer({ until, paused, onExpiry }: { until: string | null; paused: stri
     {Math.floor(seconds / 60).toString().padStart(2, '0')}:{(seconds % 60).toString().padStart(2, '0')}</span>
 }
 
-function QuestionCard({ question, answer, busy, expired, error, controls, textOnly, onTextOnly, onListening, onDraft, onRepeat, ending, muted, paused }: {
-  question: Question; answer: (data: Record<string, unknown>) => void; busy: boolean; expired: boolean
+function QuestionCard({ question, replyPreview, answer, busy, expired, error, controls, textOnly, onTextOnly, onListening, onDraft, onRepeat, ending, muted, paused }: {
+  question: Question; replyPreview: string; answer: (data: Record<string, unknown>) => void; busy: boolean; expired: boolean
   error?: string; controls: ReactNode; textOnly: boolean; onTextOnly: (value: boolean) => void
   onListening: (value: boolean) => void; onDraft: (value: boolean) => void; onRepeat: () => void; ending: boolean; muted: boolean; paused: boolean
 }) {
@@ -154,7 +154,7 @@ function QuestionCard({ question, answer, busy, expired, error, controls, textOn
   return <>
     <div className="current-question">
       <p>{question.is_follow_up ? 'Follow-up' : names[question.category]} · Question {question.position}</p>
-      <h3>{question.prompt}</h3>
+      <h3>{replyPreview || question.prompt}</h3>
     </div>
     <div className="live-controls" role="group" aria-label="Interview controls">
       {controls}
@@ -281,7 +281,7 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
     <DraftGuard dirty={dirty && !ending} />
     <section className="card live-card">
       <div className="section-head live-card-head">
-        <div><h2>{persona.name} <span className="interviewer-label">AI Interviewer</span></h2><span className="interview-active-pill">{paused ? 'Paused' : 'In Progress'}</span></div>
+        <div><h2>{persona.name} <span className="interviewer-label">AI Interviewer</span></h2><span className="interview-active-pill" data-paused={Boolean(paused)}>{paused ? 'Paused' : 'In Progress'}</span></div>
         <Timer until={detail.ends_at} paused={paused} onExpiry={setExpired} />
       </div>
       <div className="interviewer-panel">
@@ -296,9 +296,7 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
       {voice.notice && <p className="voice-notice" role="status">{voice.notice}</p>}
       {mute.isError && <ErrorBox message={errorText(mute.error)} />}
       {expired && <p className="notice" role="status">Time is up. End the interview to keep the answers you submitted.</p>}
-      <ConversationTranscript turns={detail.conversation} name={persona.name} />
-      {streamText && <p className="voice-notice">{streamText}</p>}
-      <QuestionCard key={question.id + ':' + draftRevision} question={question} answer={payload => { stop(); answer.mutate({ payload, fromDraft: true }) }} busy={thinking || ending}
+      <QuestionCard key={question.id + ':' + draftRevision} question={question} replyPreview={streamText} answer={payload => { stop(); answer.mutate({ payload, fromDraft: true }) }} busy={thinking || ending}
         onRepeat={() => requestConversation('repeat that')} muted={muted} paused={Boolean(paused)}
         expired={expired} ending={ending} textOnly={textOnly} onTextOnly={setAnswerMode} onListening={updateListening} onDraft={setDirty} error={answer.isError ? (errorText(answer.error).includes('AI provider') ? 'Sorry, I lost my train of thought. Can we try that again?' : errorText(answer.error)) : undefined} controls={<>
           {<button type="button" className="button secondary small" disabled={mute.isPending}
@@ -317,6 +315,7 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
         <button type="button" className="button secondary" disabled={complete.isPending} onClick={() => setConfirm(false)}>Continue interview</button>
         <button type="button" className="button danger" disabled={complete.isPending || answer.isPending} onClick={() => { stop(); complete.mutate() }}>
           {complete.isPending ? 'Ending…' : 'End and view report'}</button></div></div>}
+      <ConversationTranscript turns={detail.conversation} name={persona.name} />
     </section>
     <Progress data={detail} />
   </div>

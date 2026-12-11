@@ -69,3 +69,22 @@ These three exchanges came from the real-HTTP smoke test against the local API.
 - Mock off-script handling covers the tested scripts and variations. Follow-up prompts receive bounded excerpts from earlier answers. Full text remains in the session transcript.
 - The provider retries malformed or out-of-range scores and rejects a second invalid response. Stored scores are bounded by the schema.
 - Live OpenAI, physical microphone hardware, voice quality on other operating systems, and cloud deployment were outside this run. The current root has no `design/reference.png` to compare against.
+
+## Signup and streaming follow-up
+
+Full verification ran with the SelfTest label signup-streaming. All 12 commands returned zero, including the real HTTP smoke test, schema drift check, build, Ruff, mypy, TypeScript, ESLint and both dependency audits.
+
+| Check | Prior full run | Follow-up |
+| --- | ---: | ---: |
+| pytest | 31 passed | 33 passed |
+| Service coverage | 94.66% | 94.66% |
+| Vitest | 13 passed | 15 passed |
+| Playwright | 4 passed | 4 passed |
+| Dependency audit findings | 0 | 0 |
+| Axe violations in captured states | 0 | 0 |
+
+- The signup regression demonstrated the original 201 versus 409 signal. The new contract returns identical 202 responses without issuing a login cookie, including when an existing email is submitted with different capitalization. The regression verifies the existing password and profile remain intact. This equalizes the direct signup response. Account creation followed by an attempted sign-in can still reveal account existence.
+- The answer SSE tests cover ownership, sentence order, stream interruption, and recovery through JSON with the same turn ID after a save. The browser verifies one transcript entry after fallback and retains sentence-level speech, mute, barge-in and navigation behavior.
+- Newly generated screenshots cover the seven requested screens at 360, 768 and 1280 px. Visual review confirmed the question and response controls moved above the transcript, the tablet stepper stays beside the card, and the completion banner and score rings remain visible. The design/reference.png file was absent, so differences against the reference remain unknown.
+- Live OpenAI not verified. The project .env had no API key and there were zero live calls.
+- Raw logs, the C: audit and the 33 screenshots are under data/logs/selftest/signup-streaming.

@@ -38,6 +38,15 @@ async function captureResponsive(page: Page, screen: string, outputPath: (name: 
 
 for (const persona of [{ id: 'sofia', name: 'Sofia', gender: 'female' }, { id: 'alex', name: 'Alex', gender: 'male' }]) {
 test('registers, resumes and downloads feedback with ' + persona.name + ' (' + persona.gender + ')', async ({ page, context }, info) => {
+  const failures: string[] = []
+  page.on('pageerror', error => failures.push(error.message))
+  page.on('response', response => {
+    if (response.status() < 400 || response.status() === 401 && response.url().endsWith('/auth/refresh')) return
+    failures.push(response.status() + ' ' + new URL(response.url()).pathname)
+  })
+  page.on('requestfailed', request => {
+    if (request.failure()?.errorText !== 'net::ERR_ABORTED') failures.push(request.failure()?.errorText ?? 'Request failed')
+  })
   const password = 'interview-e2e-password'
   const email = 'e2e-' + randomUUID() + '@example.com'
   await context.grantPermissions(['camera'], { origin: 'http://localhost:5180' })
@@ -58,6 +67,7 @@ test('registers, resumes and downloads feedback with ' + persona.name + ' (' + p
     await page.getByRole('combobox', { name: 'AI interviewer' }).selectOption(persona.id)
     await expect(page.getByRole('heading', { name: persona.name, exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Play sample voice' })).toBeVisible()
+    await captureResponsive(page, 'setup', name => info.outputPath(name))
     await page.getByLabel('Duration').selectOption('10')
     await page.getByLabel('Resume PDF').setInputFiles({ name: 'Ada.pdf', mimeType: 'application/pdf', buffer: resumePDF() })
     await page.getByRole('button', { name: 'Upload resume' }).click()
@@ -68,7 +78,7 @@ test('registers, resumes and downloads feedback with ' + persona.name + ' (' + p
     await page.getByRole('button', { name: 'Create interview' }).click()
     await expect(page).toHaveURL(/\/interview\/[a-f0-9-]+$/)
     await page.getByRole('button', { name: 'Begin interview' }).click()
-    await expect(page.getByText(/tell me about yourself/)).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Conversation history' }).getByText(/tell me about yourself/)).toBeVisible()
     await expect(page.getByRole('heading', { name: persona.name + ' AI Interviewer' })).toBeVisible()
     await page.getByRole('button', { name: 'Mute', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Unmute', exact: true })).toBeEnabled()
@@ -145,6 +155,14 @@ test('registers, resumes and downloads feedback with ' + persona.name + ' (' + p
     await expect(page.getByText('Average score', { exact: true })).toBeVisible()
     await captureResponsive(page, 'dashboard', name => info.outputPath(name))
     if (persona.id === 'sofia') {
+      for (const [href, label, screen] of [
+        ['/interviews', 'My Interviews', 'history'], ['/profile', 'Profile', 'profile'], ['/settings', 'Settings', 'settings'],
+      ]) {
+        await page.setViewportSize({ width: 1280, height: 960 })
+        await page.getByRole('navigation', { name: 'Main navigation' }).locator('a[href="' + href + '"]').click()
+        await expect(page.getByRole('heading', { name: label, exact: true })).toBeVisible()
+        await captureResponsive(page, screen, name => info.outputPath(name))
+      }
       await context.clearCookies()
       await page.goto('/interviews/new?entry=deep-link')
       await expect(page).toHaveURL(/\/login$/)
@@ -153,6 +171,7 @@ test('registers, resumes and downloads feedback with ' + persona.name + ' (' + p
       await page.getByRole('button', { name: 'Sign in', exact: true }).click()
       await expect(page).toHaveURL(/\/interviews\/new\?entry=deep-link$/)
     }
+    expect(failures).toEqual([])
   } finally {
     const refreshed = await context.request.post('http://localhost:8010/auth/refresh')
     if (refreshed.ok()) {

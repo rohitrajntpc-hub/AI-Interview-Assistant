@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createTurnTiming, endOfSpeechDelay } from '../services/turnTiming'
 
 type SpeechResult = { isFinal: boolean; 0: { transcript: string } }
 type Recognition = {
@@ -20,19 +21,22 @@ function detach(recognition: Recognition) {
   recognition.onspeechend = null
 }
 
-const unclearSpeech = 'I didn’t catch that. Please repeat or type your answer.'
+const unclearSpeech = 'Sorry, I didn’t catch that. Could you say it again?'
 
-export function useSpeechRecognition(language: string, append: (words: string) => void) {
+export function useSpeechRecognition(language: string, append: (words: string) => void, onStart?: () => void) {
   const browser = window as SpeechWindow
   const Constructor = browser.SpeechRecognition ?? browser.webkitSpeechRecognition
   const active = useRef<Recognition | null>(null)
   const lastSpeech = useRef<number>()
+  const timing = useRef<ReturnType<typeof createTurnTiming>>()
   const pauses = useRef(0)
   const [listening, setListening] = useState(false)
   const [interim, setInterim] = useState('')
   const [error, setError] = useState('')
+  const [silence, setSilence] = useState<'patience' | 'repeat'>()
 
   const release = useCallback(() => {
+    timing.current?.cancel()
     const recognition = active.current
     active.current = null
     if (!recognition) return
@@ -43,6 +47,7 @@ export function useSpeechRecognition(language: string, append: (words: string) =
     release()
     setListening(false)
     setInterim('')
+    setSilence(undefined)
   }, [release])
   useEffect(() => {
     window.addEventListener('pagehide', cancel)
@@ -52,6 +57,7 @@ export function useSpeechRecognition(language: string, append: (words: string) =
   function start() {
     if (active.current || !Constructor) return
     setError('')
+    setSilence(undefined)
     lastSpeech.current = undefined
     let received = false
     let failed = false
@@ -59,8 +65,10 @@ export function useSpeechRecognition(language: string, append: (words: string) =
     recognition.lang = language
     recognition.continuous = true
     recognition.interimResults = true
-    recognition.onspeechend = () => { lastSpeech.current = performance.now() }
+    recognition.onspeechend = () => { lastSpeech.current = performance.now(); timing.current?.speechEnded() }
     recognition.onspeechstart = () => {
+      timing.current?.activity()
+      setSilence(undefined)
       if (lastSpeech.current !== undefined) {
         pauses.current += Math.min(20, (performance.now() - lastSpeech.current) / 1000)
         lastSpeech.current = undefined
@@ -76,6 +84,7 @@ export function useSpeechRecognition(language: string, append: (words: string) =
         else if (!item.isFinal) partial += item[0].transcript
       }
       if (final.length) { received = true; append(final.join(' ')) }
+      if (final.length || partial.trim()) setSilence(undefined)
       setInterim(partial)
     }
     recognition.onerror = ({ error }) => {
@@ -90,6 +99,8 @@ export function useSpeechRecognition(language: string, append: (words: string) =
       setError(messages[error] ?? 'Speech recognition stopped. Try again or type your answer.')
     }
     recognition.onend = () => {
+      timing.current?.cancel()
+      setSilence(undefined)
       detach(recognition)
       active.current = null
       setListening(false)
@@ -97,10 +108,13 @@ export function useSpeechRecognition(language: string, append: (words: string) =
       if (!received && !failed) setError(unclearSpeech)
     }
     try {
+      onStart?.()
+      timing.current = createTurnTiming(setSilence, () => active.current?.stop(), endOfSpeechDelay(import.meta.env.VITE_SPEECH_END_MS))
       active.current = recognition
       recognition.start()
       setListening(true)
     } catch {
+      timing.current?.cancel()
       detach(recognition)
       active.current = null
       setError('Could not start the microphone. You can type your answer.')
@@ -109,5 +123,5 @@ export function useSpeechRecognition(language: string, append: (words: string) =
 
   function stop() { active.current?.stop() }
 
-  return { supported: Boolean(Constructor), listening, interim, error, pauses, start, stop, cancel }
+  return { supported: Boolean(Constructor), listening, interim, error, silence, pauses, start, stop, cancel }
 }

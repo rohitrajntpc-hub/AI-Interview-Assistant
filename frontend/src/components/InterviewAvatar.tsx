@@ -1,12 +1,12 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { defaultPersona, type Persona } from '../services/personas'
 
-export function InterviewAvatar({ speaking, listening = false, persona = defaultPersona, compact = false }: {
-  speaking: boolean; listening?: boolean; persona?: Persona; compact?: boolean
+export function InterviewAvatar({ speaking, listening = false, thinking = false, encouraged = false, persona = defaultPersona, compact = false }: {
+  speaking: boolean; listening?: boolean; thinking?: boolean; encouraged?: boolean; persona?: Persona; compact?: boolean
 }) {
   const reduceMotion = useReducedMotion()
   return <div className={'avatar-scene avatar-' + persona.avatarId + (compact ? ' avatar-compact' : '')}
-    data-listening={listening} aria-hidden="true">
+    data-listening={listening} data-thinking={thinking} data-encouraged={encouraged} aria-hidden="true">
     <span className="avatar-orbit orbit-large" /><span className="avatar-orbit orbit-small" />
     <span className="avatar-star star-one">✦</span><span className="avatar-star star-two">✦</span>
     <motion.div className="avatar-robot" animate={reduceMotion ? undefined : { y: [0, -8, 0] }}

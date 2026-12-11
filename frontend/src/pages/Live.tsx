@@ -5,6 +5,8 @@ import { ArrowRight, Check, Clock3, Keyboard, Mic, MicOff, PhoneOff, Send, Video
 import { DemoBadge, ErrorBox, Loading, PageHeading } from '../components/UI'
 import { InterviewAvatar } from '../components/InterviewAvatar'
 import { DraftGuard } from '../components/DraftGuard'
+import { ConversationTranscript, type ConversationTurn } from '../components/ConversationTranscript'
+import { thinkingDelay } from '../services/turnTiming'
 import { useAuth } from '../context/Auth'
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition'
 import { useInterviewerVoice } from '../hooks/useInterviewerVoice'
@@ -16,6 +18,7 @@ import type { Interview } from '../services/interviews'
 type Question = { id: string; position: number; category: string; prompt: string; is_follow_up: boolean }
 export type Detail = Interview & {
   source: 'mock' | 'openai'; phase: string; current_question: Question | null
+  conversation: ConversationTurn[]; paused_at: string | null
   started_at: string | null; ends_at: string | null; planned_questions: number; answered_questions: number
 }
 const names: Record<string, string> = { intro: 'Introduction', technical: 'Technical', dsa: 'Data structures and algorithms',
@@ -94,40 +97,42 @@ function Camera({ suspended }: { suspended: boolean }) {
   </div>
 }
 
-function Timer({ until, onExpiry }: { until: string | null; onExpiry: (expired: boolean) => void }) {
-  const estimate = () => until ? Math.max(0, Math.ceil((Date.parse(until) - Date.now()) / 1000)) : 0
+function Timer({ until, paused, onExpiry }: { until: string | null; paused: string | null; onExpiry: (expired: boolean) => void }) {
+  const estimate = () => until ? Math.max(0, Math.ceil((Date.parse(until) - (paused ? Date.parse(paused) : Date.now())) / 1000)) : 0
   const [seconds, setSeconds] = useState(estimate)
   useEffect(() => {
     if (!until) return
     const deadline = Date.parse(until)
-    const tick = () => setSeconds(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
+    const tick = () => setSeconds(Math.max(0, Math.ceil((deadline - (paused ? Date.parse(paused) : Date.now())) / 1000)))
     tick()
+    if (paused) return
     const interval = window.setInterval(tick, 1000)
     return () => window.clearInterval(interval)
-  }, [until])
+  }, [paused, until])
   useEffect(() => { if (until) onExpiry(seconds === 0) }, [seconds, until, onExpiry])
   return <span className="timer" aria-label="Time remaining"><Clock3 size={16} aria-hidden />
     {Math.floor(seconds / 60).toString().padStart(2, '0')}:{(seconds % 60).toString().padStart(2, '0')}</span>
 }
 
-function QuestionCard({ question, answer, busy, expired, error, controls, textOnly, onTextOnly, onListening, onDraft, ending }: {
+function QuestionCard({ question, answer, busy, expired, error, controls, textOnly, onTextOnly, onListening, onDraft, onRepeat, ending, muted, paused }: {
   question: Question; answer: (data: Record<string, unknown>) => void; busy: boolean; expired: boolean
   error?: string; controls: ReactNode; textOnly: boolean; onTextOnly: (value: boolean) => void
-  onListening: (value: boolean) => void; onDraft: (value: boolean) => void; ending: boolean
+  onListening: (value: boolean) => void; onDraft: (value: boolean) => void; onRepeat: () => void; ending: boolean; muted: boolean; paused: boolean
 }) {
   const { user } = useAuth()
   const [text, setText] = useState('')
   const [usedVoice, setUsedVoice] = useState(false)
   const response = useRef<HTMLTextAreaElement>(null)
+  const request = useRef<{ text: string; id: string }>()
   const speech = useSpeechRecognition(user?.language ?? 'en-US', words => {
     setText(value => (value.trimEnd() + ' ' + words).trimStart().slice(0, 3200))
     setUsedVoice(true)
-  })
+  }, () => onListening(true))
 
   useEffect(() => { onDraft(Boolean(text.trim())) }, [onDraft, text])
   useEffect(() => { onListening(speech.listening) }, [onListening, speech.listening])
   const cancelSpeech = speech.cancel
-  useEffect(() => { if (expired || ending) cancelSpeech() }, [cancelSpeech, ending, expired])
+  useEffect(() => { if (expired || ending || paused || muted) cancelSpeech() }, [cancelSpeech, ending, expired, paused, muted])
 
   function toggleText() {
     if (!textOnly) {
@@ -138,14 +143,15 @@ function QuestionCard({ question, answer, busy, expired, error, controls, textOn
   }
 
   function submit(skip = false) {
-    if (!text.trim() || expired || busy || speech.listening) return
-    answer({ question_id: question.id, text, mode: usedVoice ? 'voice' : 'text',
+    if (!text.trim() || expired || busy || paused || speech.listening) return
+    if (request.current?.text !== text) request.current = { text, id: crypto.randomUUID() }
+    answer({ question_id: question.id, turn_id: request.current.id, text, mode: usedVoice ? 'voice' : 'text',
       pause_seconds: +speech.pauses.current.toFixed(2), skip_follow_up: skip })
   }
 
   function formSubmit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); submit() }
   return <>
-    <div className="current-question" aria-live="polite">
+    <div className="current-question">
       <p>{question.is_follow_up ? 'Follow-up' : names[question.category]} · Question {question.position}</p>
       <h3>{question.prompt}</h3>
     </div>
@@ -158,16 +164,21 @@ function QuestionCard({ question, answer, busy, expired, error, controls, textOn
     </div>
     <form className="form-stack question-form" onSubmit={formSubmit}>
       {speech.error && <ErrorBox message={speech.error} />}
+      {speech.silence === 'patience' && <p className="voice-notice" role="status">Take your time, I’m here.</p>}
+      {speech.silence === 'repeat' && <div className="button-row">
+        <p role="status">Would it help to hear the question again?</p>
+        <button type="button" className="button secondary small" onClick={() => { speech.cancel(); onRepeat() }}>Repeat the question</button>
+      </div>}
       {!speech.supported && <p className="voice-notice">Speech recognition is unavailable in this browser. You can type your answer.</p>}
       {speech.interim && <p className="muted" aria-live="off">{speech.interim}</p>}
       <label>Your Response<textarea ref={response} value={text} onChange={event => setText(event.target.value)} rows={4} maxLength={3200}
-        disabled={expired || busy} placeholder={speech.supported && !textOnly ? 'Type your answer or use Speak.' : 'Type your answer here.'} required /></label>
+        disabled={expired || busy || paused} placeholder={speech.supported && !textOnly ? 'Type your answer or use Speak.' : 'Type your answer here.'} required /></label>
       {error && <ErrorBox message={error} />}
       <div className="button-row response-actions">
-        <button className="button primary" disabled={!text.trim() || busy || expired || speech.listening}>
+        <button className="button primary" disabled={!text.trim() || busy || expired || paused || speech.listening}>
           <Send size={17} aria-hidden /> {busy ? 'Saving answer…' : error ? 'Retry answer' : 'Send Answer'}
         </button>
-        {speech.supported && !textOnly && <button type="button" className="button secondary" disabled={expired || busy}
+        {speech.supported && !textOnly && <button type="button" className="button secondary" disabled={expired || busy || paused}
           onClick={speech.listening ? speech.stop : speech.start}>
           {speech.listening ? <MicOff size={18} aria-hidden /> : <Mic size={18} aria-hidden />}
           {speech.listening ? 'Stop speaking' : 'Speak'}
@@ -190,9 +201,21 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
   const [textOnly, setTextOnly] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [dirty, setDirty] = useState(false)
+  const [revealing, setRevealing] = useState(false)
+  const reveal = useRef<number>()
+  useEffect(() => () => window.clearTimeout(reveal.current), [])
+  const paused = detail.paused_at
   const answer = useMutation({
     mutationFn: async (payload: Record<string, unknown>) => (await api.post<Detail>('/interviews/' + detail.id + '/answer', payload)).data,
-    onSuccess: row => { setDirty(false); update(row) },
+    onSuccess: row => {
+      window.clearTimeout(reveal.current)
+      setRevealing(true)
+      reveal.current = window.setTimeout(() => {
+        setRevealing(false)
+        setDirty(false)
+        update(row)
+      }, thinkingDelay())
+    },
   })
   const complete = useMutation({
     mutationFn: async () => (await api.post<Detail>('/interviews/' + detail.id + '/complete')).data,
@@ -206,16 +229,24 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
   const muted = mute.isPending ? mute.variables ?? settings.voice_muted : settings.voice_muted
   const play = voice.play
   const stop = voice.stop
-  const prompt = question?.prompt
+  const latest = detail.conversation.at(-1)
+  const prompt = latest?.spoken_text ?? question?.prompt
   const { language, voice: voiceURI, voice_rate, voice_pitch } = settings
   const ending = complete.isPending
+  const thinking = answer.isPending || revealing
 
   useEffect(() => {
-    if (prompt && !muted && !textOnly && !expired && !ending) {
+    if (prompt && !muted && !textOnly && !expired && !ending && !thinking && (!paused || latest?.kind === 'pause')) {
       play(prompt, persona, { language, voice: voiceURI, voice_rate, voice_pitch, voice_muted: muted })
     }
     return stop
-  }, [ending, expired, language, muted, persona, play, prompt, stop, textOnly, voice_pitch, voice_rate, voiceURI])
+  }, [ending, expired, language, latest?.id, latest?.kind, muted, paused, persona, play, prompt, stop, textOnly, thinking, voice_pitch, voice_rate, voiceURI])
+
+  function requestConversation(text: string) {
+    if (!question || thinking || ending) return
+    stop()
+    answer.mutate({ question_id: question.id, turn_id: crypto.randomUUID(), text })
+  }
 
   function setAnswerMode(text: boolean) {
     if (text) stop()
@@ -233,29 +264,34 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
     <DraftGuard dirty={dirty && !ending} />
     <section className="card live-card">
       <div className="section-head live-card-head">
-        <div><h2>{persona.name} <span className="interviewer-label">AI Interviewer</span></h2><span className="interview-active-pill">In Progress</span></div>
-        <Timer until={detail.ends_at} onExpiry={setExpired} />
+        <div><h2>{persona.name} <span className="interviewer-label">AI Interviewer</span></h2><span className="interview-active-pill">{paused ? 'Paused' : 'In Progress'}</span></div>
+        <Timer until={detail.ends_at} paused={paused} onExpiry={setExpired} />
       </div>
       <div className="interviewer-panel">
-        <InterviewAvatar persona={persona} speaking={voice.speaking} listening={listening} />
-        {!muted && !textOnly && !listening && !expired && <button type="button" className="avatar-audio"
-          onClick={() => play(question.prompt, persona, settings)}>
+        <InterviewAvatar persona={persona} speaking={voice.speaking} listening={listening} thinking={thinking}
+          encouraged={latest?.kind === 'praise' || latest?.kind === 'encouragement' || latest?.kind === 'hint'} />
+        {!muted && !textOnly && !listening && !expired && !thinking && <button type="button" className="avatar-audio"
+          onClick={() => play(prompt ?? question.prompt, persona, settings)}>
           <Volume2 size={16} aria-hidden /> Read question aloud
         </button>}
-        <span className="avatar-status" role="status">{listening ? 'Listening' : voice.speaking ? 'Speaking' : ''}</span>
+        <span className="avatar-status" role="status">{thinking ? 'Thinking…' : listening ? 'Interviewer is listening' : voice.speaking ? 'Speaking' : ''}</span>
       </div>
       {voice.notice && <p className="voice-notice" role="status">{voice.notice}</p>}
       {mute.isError && <ErrorBox message={errorText(mute.error)} />}
       {expired && <p className="notice" role="status">Time is up. End the interview to keep the answers you submitted.</p>}
-      <QuestionCard key={question.id} question={question} answer={answer.mutate} busy={answer.isPending || complete.isPending}
-        expired={expired} ending={ending} textOnly={textOnly} onTextOnly={setAnswerMode} onListening={updateListening} onDraft={setDirty} error={answer.isError ? errorText(answer.error) : undefined} controls={<>
+      <ConversationTranscript turns={detail.conversation} name={persona.name} />
+      <QuestionCard key={latest?.id ?? question.id} question={question} answer={payload => { stop(); answer.mutate(payload) }} busy={thinking || ending}
+        onRepeat={() => requestConversation('repeat that')} muted={muted} paused={Boolean(paused)}
+        expired={expired} ending={ending} textOnly={textOnly} onTextOnly={setAnswerMode} onListening={updateListening} onDraft={setDirty} error={answer.isError ? (errorText(answer.error).includes('AI provider') ? 'Sorry, I lost my train of thought. Can we try that again?' : errorText(answer.error)) : undefined} controls={<>
           {<button type="button" className="button secondary small" disabled={mute.isPending}
             onClick={() => { if (!muted) stop(); mute.mutate(!muted) }}>
             {muted ? <Volume2 size={17} aria-hidden /> : <VolumeX size={17} aria-hidden />}
             {muted ? 'Unmute' : 'Mute'}
           </button>}
-          <Camera suspended={ending || expired} />
-          <button type="button" className="button end-control small" disabled={answer.isPending || complete.isPending}
+          <Camera suspended={ending || expired || muted || textOnly || Boolean(paused)} />
+          <button type="button" className="button secondary small" disabled={thinking || expired || ending}
+            onClick={() => requestConversation(paused ? 'resume interview' : 'take a break')}>{paused ? 'Resume interview' : 'Take a break'}</button>
+          <button type="button" className="button end-control small" disabled={thinking || ending}
             aria-expanded={confirm} onClick={() => setConfirm(value => !value)}><PhoneOff size={17} aria-hidden /> End Interview</button>
         </>} />
       {complete.isError && <ErrorBox message={errorText(complete.error)} retry={() => complete.mutate()} />}

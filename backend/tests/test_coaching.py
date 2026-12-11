@@ -23,6 +23,18 @@ def test_followups_adapt_to_score_and_missing_concept():
     assert "Boundary conditions" in easy["prompt"] and "Boundary conditions" in hard["prompt"]
 
 
+def test_follow_up_provider_only_receives_the_adjusted_difficulty():
+    class InspectingProvider(MockProvider):
+        def generate(self, schema, instructions, payload, **options):
+            assert payload["follow_up_difficulty"] == "Hard"
+            assert "score" not in payload["previous"]
+            return super().generate(schema, instructions, payload, **options)
+
+    previous = {"prompt": "Explain how you verified the parser.", "category": "technical",
+                "answer": "I validated edge cases and tested the recovery path.", "score": 9}
+    assert build_follow_up(InspectingProvider(), PROFILE, previous, lambda _: None)["is_follow_up"]
+
+
 def test_long_plan_has_distinct_topics_and_named_intro():
     plan = build_plan(MockProvider(), PROFILE, 12)
     assert len({item["prompt"] for item in plan}) == len(plan)

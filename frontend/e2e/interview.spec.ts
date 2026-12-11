@@ -40,6 +40,11 @@ for (const persona of [{ id: 'sofia', name: 'Sofia', gender: 'female' }, { id: '
 test('registers, resumes and downloads feedback with ' + persona.name + ' (' + persona.gender + ')', async ({ page, context }, info) => {
   const failures: string[] = []
   page.on('pageerror', error => failures.push(error.message))
+  page.on('console', message => {
+    if (message.type() !== 'error') return
+    if (message.location().url.endsWith('/auth/refresh') && message.text().includes('401')) return
+    failures.push(message.text())
+  })
   page.on('response', response => {
     if (response.status() < 400 || response.status() === 401 && response.url().endsWith('/auth/refresh')) return
     failures.push(response.status() + ' ' + new URL(response.url()).pathname)

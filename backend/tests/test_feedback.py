@@ -2,6 +2,8 @@ import json
 from io import BytesIO
 
 import httpx
+import pytest
+from fastapi import HTTPException
 from pypdf import PdfReader
 from test_auth import account, token
 from test_live import create, submit
@@ -121,3 +123,34 @@ def test_regenerates_pre_evaluation_completed_session(client):
     assert result.status_code == 200, result.text
     assert result.json()["completed_at"] == completed
     assert result.json()["questions"][0]["evaluation"]["source"] == "mock"
+
+
+@pytest.mark.parametrize(
+    ("timeout", "detail"),
+    [(False, "The AI provider did not return a valid response. Try again."),
+     (True, "The AI provider timed out. Try again.")],
+)
+def test_provider_keeps_untrusted_data_out_of_instructions_and_errors(monkeypatch, timeout, detail):
+    requests = []
+    answer_marker = "untrusted-answer-marker"
+    resume_marker = "untrusted-resume-marker"
+
+    def respond(request):
+        requests.append(json.loads(request.content))
+        if timeout:
+            raise httpx.ReadTimeout("private transport diagnostic", request=request)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "malformed JSON"}}]})
+
+    original = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **options: original(transport=httpx.MockTransport(respond), **options))
+    provider = OpenAIProvider("dummy-test-credential", "test-model")
+    payload = {"answer": answer_marker, "resume": resume_marker}
+    with pytest.raises(HTTPException) as error:
+        provider.generate(AssessmentInput, "Apply the interview rubric.", payload, fallback=dict)
+    assert error.value.status_code == 503 and error.value.detail == detail
+    assert len(requests) == 2
+    for request in requests:
+        system, user = request["messages"]
+        assert system["role"] == "system" and "untrusted data" in system["content"]
+        assert answer_marker not in system["content"] and resume_marker not in system["content"]
+        assert user["role"] == "user" and json.loads(user["content"]) == payload

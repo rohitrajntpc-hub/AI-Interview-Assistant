@@ -13,16 +13,16 @@ from app.core import settings
 def test_postgres_persona_migrations(monkeypatch):
     url = make_url(settings.database_url)
     if os.environ.get("INTERVIEW_TEST_POSTGRES") != "1" or url.host not in {"127.0.0.1", "localhost"}:
-        pytest.skip("Set INTERVIEW_TEST_POSTGRES=1 to check migrations in an isolated local PostgreSQL schema")
-    schema = "interview_migration_" + uuid4().hex
-    admin = create_engine(url)
-    isolated_url = url.update_query_dict({"options": f"-csearch_path={schema}"})
+        pytest.skip("Set INTERVIEW_TEST_POSTGRES=1 to check migrations in a disposable local PostgreSQL database")
+    database = "interview_migration_" + uuid4().hex
+    admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    isolated_url = url.set(database=database)
     engine = create_engine(isolated_url)
     config = Config("alembic.ini")
     monkeypatch.setattr(settings, "database_url", isolated_url.render_as_string(hide_password=False))
     try:
-        with admin.begin() as connection:
-            connection.execute(text(f"CREATE SCHEMA {schema}"))
+        with admin.connect() as connection:
+            connection.execute(text(f"CREATE DATABASE {database}"))
         command.upgrade(config, "0005_feedback")
         with engine.begin() as connection:
             connection.execute(text("INSERT INTO users (id,email,password_hash) VALUES ('legacy','legacy@example.com','hash')"))
@@ -40,12 +40,12 @@ def test_postgres_persona_migrations(monkeypatch):
             assert connection.scalar(text("SELECT default_interviewer_persona FROM user_profiles")) == "random"
         command.downgrade(config, "0005_feedback")
         names = {column["name"] for column in inspect(engine).get_columns("interviews")}
-        assert "interviewer_persona_id" not in names
+        assert {"interviewer_persona_id", "conversation", "paused_at"}.isdisjoint(names)
         command.upgrade(config, "head")
         command.downgrade(config, "base")
         assert set(inspect(engine).get_table_names()) <= {"alembic_version"}
     finally:
         engine.dispose()
-        with admin.begin() as connection:
-            connection.execute(text(f"DROP SCHEMA IF EXISTS {schema} CASCADE"))
+        with admin.connect() as connection:
+            connection.execute(text(f"DROP DATABASE IF EXISTS {database}"))
         admin.dispose()

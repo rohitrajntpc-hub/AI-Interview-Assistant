@@ -10,7 +10,7 @@ OPENERS = ("Got it.", "Okay.", "I see.", "Mm-hm.", "Understood.", "Interesting."
            "Right.", "Alright.", "Okay, I follow.", "Thanks for walking me through that.",
            "That helps.", "I’m with you.")
 BANNED = re.compile(r"\b(?:as an ai language model|certainly|i['’]d be happy to|great answer)\b[!.,:]?", re.I)
-SCORE = re.compile(r"\b(?:score(?:d)?(?:\s+(?:is|was|of))?\s*[:=]?\s*)?\d+(?:[.,]\d+)?\s*(?:/\s*10\b|out of ten\b|out of 10\b)", re.I)
+SCORE = re.compile(r"\b(?:(?:your\s+|the\s+|overall\s+)?score(?:d)?(?:\s+(?:is|was|of))?\s*[:=]?\s*)?\d+(?:[.,]\d+)?\s*(?:/\s*10\b|out of ten\b|out of 10\b)", re.I)
 IDENTITY_CLAIM = re.compile(r"\b(?:i(?:['’]m| am)\s+(?:(?:a|an)\s+)?(?:real person|human(?: interviewer)?)|i(?:['’]ve| have) interviewed\b)", re.I)
 SYMBOLS = re.compile(r"[\U0001f000-\U0001faff\u2600-\u27bf\ufe0f\u200d]")
 SECTIONS = {"technical": "the technical side", "project": "your project experience", "behavioral": "a behavioral question",
@@ -54,6 +54,8 @@ def intent(text: str) -> ReplyKind:
     if plain in {"resume", "continue", "let's continue", "i'm ready", "ready to continue", "resume interview"}:
         return "resume"
     if plain in {"hi", "hello", "hey", "good morning", "good afternoon", "good evening", "how are you", "tell me a joke", "knock knock"}:
+        return "redirect"
+    if re.fullmatch(r"(?:(?:i(?:'m| am)(?: doing)?|doing) )?(?:fine|well|good|great)(?:,? (?:thanks|thank you))", plain):
         return "redirect"
     if VAGUE.fullmatch(plain):
         return "hint"
@@ -99,6 +101,15 @@ def side_reply(kind: ReplyKind, persona: Persona, question: str) -> str:
         "resume": "Welcome back. Let’s pick up where we left off.",
         "redirect": "Good to hear from you. Let’s come back to the interview.",
     }
+    hints = {
+        "formal": "Take a moment. Start with a single example or ask to skip.",
+        "strict": "Pick one first step. We can skip if you’re stuck.",
+    }
+    if kind == "hint":
+        return hints.get(persona.style, messages["hint"])
+    if kind == "redirect" and ", your AI interviewer." in question and "To start," in question:
+        question = question.split("To start,", 1)[1].strip()
+        question = question[0].upper() + question[1:] if question else ""
     text = messages.get(kind, "")
     question_words = 40 - len(text.split())
     return f"{text} {spoken(question, question_words)}".strip() if kind in {"repeat", "resume", "redirect"} else text

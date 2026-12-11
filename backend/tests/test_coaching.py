@@ -44,7 +44,9 @@ def test_feedback_quotes_actual_answer_and_recommends_topics():
 
 
 def test_local_interview_avoids_optional_sdk_codec(client, monkeypatch):
-    import orjson
+    from importlib import import_module
+    from importlib.util import find_spec
+
     from langsmith._internal import _orjson
     from test_auth import account, token
     from test_live import SETUP
@@ -52,7 +54,8 @@ def test_local_interview_avoids_optional_sdk_codec(client, monkeypatch):
     def reject(*args, **kwargs):
         raise AssertionError("Unexpected use of the transitive SDK JSON codec")
 
-    for module in (orjson, _orjson):
+    codecs = [_orjson, *(import_module(name) for name in ("orjson", "meteorjson") if find_spec(name))]
+    for module in codecs:
         for method in ("dumps", "loads"):
             monkeypatch.setattr(module, method, reject)
     owner, *_ = account(client)

@@ -1,4 +1,12 @@
-from app.ai.conversation import OPENERS, intent, memory, next_reply, opener, spoken
+from app.ai.conversation import (
+    OPENERS,
+    intent,
+    memory,
+    next_reply,
+    opener,
+    side_reply,
+    spoken,
+)
 from app.core.personas import PERSONAS
 
 
@@ -12,6 +20,7 @@ def test_spoken_guardrails_and_variety():
     assert len({turn["spoken_text"] for turn in transcript}) >= len(OPENERS) - 1
     cleaned = spoken("Certainly! As an AI language model, I'd be happy to. Great answer! 8/10. **Next question** 😀")
     assert cleaned == "Next question."
+    assert spoken("Your score was 8/10. Let's keep going.") == "Let's keep going."
     assert len(spoken("word " * 60).split()) == 40
     assert sum(len(item.encode()) for item in memory([{"kind": "answer", "text": "汉" * 200}] * 10, 30)) <= 30
 
@@ -21,9 +30,11 @@ def test_intent_and_coaching_scenarios():
         "are you a real person?": "disclosure", "repeat that": "repeat", "skip this question": "skip",
         "can we take a break?": "pause", "can you explain that?": "clarification", "I'm a little nervous": "encouragement",
         "I don't know": "hint", "yes": "clarification", "": "hint", "tell me a joke": "redirect",
-        "Hello": "redirect", "I used FastAPI to help the team": "answer", "technical " * 800: "answer",
+        "Hello": "redirect", "I'm doing well, thanks": "redirect", "I used FastAPI to help the team": "answer", "technical " * 800: "answer",
     }
     assert {text: intent(text) for text in expected} == expected
+    hint = side_reply("hint", PERSONAS["maya"], "Explain a trade-off.")
+    assert hint != side_reply("hint", PERSONAS["daniel"], "Explain a trade-off.")
     next_question = {"prompt": "Tell me about a project you worked on.", "category": "project", "is_follow_up": False}
     persona = PERSONAS["alex"]
     answer = "I measured API latency and reduced it by caching the report."

@@ -132,7 +132,7 @@ function QuestionCard({ question, answer, busy, expired, error, controls, textOn
   useEffect(() => { onDraft(Boolean(text.trim())) }, [onDraft, text])
   useEffect(() => { onListening(speech.listening) }, [onListening, speech.listening])
   const cancelSpeech = speech.cancel
-  useEffect(() => { if (expired || ending || paused || muted) cancelSpeech() }, [cancelSpeech, ending, expired, paused, muted])
+  useEffect(() => { if (expired || busy || ending || paused || muted) cancelSpeech() }, [busy, cancelSpeech, ending, expired, paused, muted])
 
   function toggleText() {
     if (!textOnly) {
@@ -202,17 +202,21 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
   const [confirm, setConfirm] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [revealing, setRevealing] = useState(false)
+  const [draftRevision, setDraftRevision] = useState(0)
   const reveal = useRef<number>()
   useEffect(() => () => window.clearTimeout(reveal.current), [])
   const paused = detail.paused_at
   const answer = useMutation({
-    mutationFn: async (payload: Record<string, unknown>) => (await api.post<Detail>('/interviews/' + detail.id + '/answer', payload)).data,
-    onSuccess: row => {
+    mutationFn: async ({ payload }: { payload: Record<string, unknown>; fromDraft?: boolean }) => (await api.post<Detail>('/interviews/' + detail.id + '/answer', payload)).data,
+    onSuccess: (row, { fromDraft }) => {
       window.clearTimeout(reveal.current)
       setRevealing(true)
       reveal.current = window.setTimeout(() => {
         setRevealing(false)
-        setDirty(false)
+        if (fromDraft) {
+          setDirty(false)
+          setDraftRevision(revision => revision + 1)
+        }
         update(row)
       }, thinkingDelay())
     },
@@ -245,7 +249,7 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
   function requestConversation(text: string) {
     if (!question || thinking || ending) return
     stop()
-    answer.mutate({ question_id: question.id, turn_id: crypto.randomUUID(), text })
+    answer.mutate({ payload: { question_id: question.id, turn_id: crypto.randomUUID(), text } })
   }
 
   function setAnswerMode(text: boolean) {
@@ -280,7 +284,7 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
       {mute.isError && <ErrorBox message={errorText(mute.error)} />}
       {expired && <p className="notice" role="status">Time is up. End the interview to keep the answers you submitted.</p>}
       <ConversationTranscript turns={detail.conversation} name={persona.name} />
-      <QuestionCard key={latest?.id ?? question.id} question={question} answer={payload => { stop(); answer.mutate(payload) }} busy={thinking || ending}
+      <QuestionCard key={question.id + ':' + draftRevision} question={question} answer={payload => { stop(); answer.mutate({ payload, fromDraft: true }) }} busy={thinking || ending}
         onRepeat={() => requestConversation('repeat that')} muted={muted} paused={Boolean(paused)}
         expired={expired} ending={ending} textOnly={textOnly} onTextOnly={setAnswerMode} onListening={updateListening} onDraft={setDirty} error={answer.isError ? (errorText(answer.error).includes('AI provider') ? 'Sorry, I lost my train of thought. Can we try that again?' : errorText(answer.error)) : undefined} controls={<>
           {<button type="button" className="button secondary small" disabled={mute.isPending}

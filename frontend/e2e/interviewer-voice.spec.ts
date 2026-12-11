@@ -5,7 +5,8 @@ declare global { interface Window { mediaProbe: Probe } }
 
 type Probe = { spoken: string[]; cancellations: number; microphones: number; releases: number; finish: (words?: string) => void }
 
-test('turn-taking, silence and speech cancellation with browser doubles', async ({ page, context }) => {
+for (const persona of ['daniel', 'sofia']) {
+test('turn-taking, silence and speech cancellation with ' + persona, async ({ page, context }) => {
   await page.clock.install()
   await page.addInitScript(() => {
     const probe: Probe = { spoken: [], cancellations: 0, microphones: 0, releases: 0, finish: () => {} }
@@ -49,7 +50,7 @@ test('turn-taking, silence and speech cancellation with browser doubles', async 
   expect(auth.status()).toBe(201)
   const headers = { Authorization: 'Bearer ' + (await auth.json()).access_token }
   const setup = await context.request.post(api + '/interviews/create', {
-    headers, data: { role: 'Python', level: 'Entry', difficulty: 'Medium', duration: 10, interviewer_persona_id: 'daniel' },
+    headers, data: { role: 'Python', level: 'Entry', difficulty: 'Medium', duration: 10, interviewer_persona_id: persona },
   })
   expect(setup.status()).toBe(201)
   const path = '/interview/' + (await setup.json()).id
@@ -79,6 +80,19 @@ test('turn-taking, silence and speech cancellation with browser doubles', async 
     await page.getByRole('button', { name: 'Send Answer' }).click()
     await expect(page.getByText('Technical · Question 2')).toBeVisible()
 
+    const draft = 'I would check how generators handle exhaustion.'
+    await page.getByLabel('Your Response').fill(draft)
+    await page.getByRole('button', { name: 'Take a break' }).click()
+    await expect(page.getByText('Paused', { exact: true })).toBeVisible()
+    const timer = page.getByLabel('Time remaining')
+    const remaining = await timer.textContent()
+    await page.clock.runFor(3000)
+    await expect(timer).toHaveText(remaining ?? '')
+    await page.getByRole('button', { name: 'Resume interview' }).click()
+    await expect(page.getByText('In Progress', { exact: true })).toBeVisible()
+    await expect(page.getByLabel('Your Response')).toHaveValue(draft)
+    await page.getByLabel('Your Response').clear()
+
     const beforeMute = await read()
     await page.getByRole('button', { name: 'Mute', exact: true }).click()
     await expect.poll(read).toBeGreaterThan(beforeMute)
@@ -107,3 +121,4 @@ test('turn-taking, silence and speech cancellation with browser doubles', async 
     await context.request.delete(api + '/auth/me', { headers, data: { password } })
   }
 })
+}

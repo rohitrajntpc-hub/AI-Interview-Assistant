@@ -11,6 +11,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from sqlalchemy.orm import Session
 
 from app.core import settings
+from app.core.personas import closing, find_persona
 from app.models.evaluation import FeedbackReport
 from app.schemas.evaluation import ReportDetail, ReportQuestion, ReportSummary
 from app.schemas.interview import InterviewSummary
@@ -39,6 +40,7 @@ def detail(db: Session, owner_id: str, interview_id: str) -> ReportDetail:
     ]
     return ReportDetail(**InterviewSummary.model_validate(interview).model_dump(exclude={"source"}), source=report.source,
                         answered_questions=sum(q.answer is not None for q in questions),
+                        closing_message=closing(find_persona(interview.interviewer_persona_id)),
                         summary=ReportSummary.model_validate(report.summary), questions=questions)
 
 

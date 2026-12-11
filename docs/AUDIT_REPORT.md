@@ -86,3 +86,10 @@ Reviewed route gates and auth context, Axios error/retry handling, navigation an
 orjson references: [PyPI](https://pypi.org/project/orjson/) · [PYSEC-2026-4403](https://osv.dev/vulnerability/PYSEC-2026-4403) · [PYSEC-2026-4404](https://osv.dev/vulnerability/PYSEC-2026-4404) · [PYSEC-2026-4405](https://osv.dev/vulnerability/PYSEC-2026-4405) · [PYSEC-2026-4406](https://osv.dev/vulnerability/PYSEC-2026-4406).
 
 The backend targeted suite passed 21 tests with 94.75% service coverage. Vitest passed ten tests, and Playwright demonstrated Alex in the two-case run and Sofia in a focused rerun after the sign-in redirect fix. Before-fix logs remain under data/logs/audit.
+
+## Phase 5 — interview quality and reproducible verification
+
+- **A08 fixed.** A follow-up now shifts difficulty by one level on a high or low previous rubric score, targets a missing concept, and yields to the next planned question if it repeats a known prompt. Long demo interviews use distinct primary topics. OpenAI receives distinct-topic instructions and asked/planned prompts; automatic duplicate detection checks normalized wording.
+- Generated feedback grounds the first action in a verbatim excerpt of the private answer. Reports include the saved interviewer's closing message. Empty speech has a repeat-or-type prompt.
+- The app invokes only the local LangGraph graph and explicitly disables optional LangSmith tracing in the transition scope. The mock API flow succeeded with the optional SDK JSON codec disabled by a regression guard. This reduces exposure in the tested application path while the unpatched transitive orjson package still appears in the dependency audit (A15).
+- Added both health probes to the API documentation and documented persona setup, browser voice behavior, request limits, and the D:-based check-all runner.

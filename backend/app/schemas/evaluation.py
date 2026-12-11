@@ -92,6 +92,7 @@ class ReportQuestion(BaseModel):
 class ReportDetail(InterviewSummary):
     source: Source
     answered_questions: int
+    closing_message: str
     summary: ReportSummary
     questions: list[ReportQuestion]
 

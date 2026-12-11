@@ -19,6 +19,13 @@ ROLE_TOPICS = {
     "Software Engineer": ("software interfaces and invariants", "a feature with competing reliability and latency goals"),
 }
 CATEGORIES = ("technical", "project", "behavioral", "dsa", "situational", "hr")
+DIFFICULTIES = ("Easy", "Medium", "Hard")
+
+
+def adaptive_difficulty(configured: str, score: float) -> str:
+    level = DIFFICULTIES.index(configured)
+    shift = 1 if score >= 8 else -1 if score < 5 else 0
+    return DIFFICULTIES[max(0, min(level + shift, len(DIFFICULTIES) - 1))]
 
 
 def categories(duration: int, cap: int) -> list[str]:
@@ -42,14 +49,14 @@ def mock_prompts(profile: dict, kinds: list[str]) -> list[str]:
                  "Senior": "how you coordinated others and measured impact"}[profile["level"]]
     bank = {
         "technical": [f"Explain how you would apply {technical}. {constraint}",
-                      f"How would you test and troubleshoot {technical} in a production system?"],
+                      f"How would you measure performance while {problem}?"],
         "project": [f"Tell me about {project or 'a project you worked on'}. Describe {ownership}.",
-                    f"How would you approach {problem}? What would you do first?"],
+                    "Describe a time you documented an unfamiliar system for a teammate. How did you verify the documentation?"],
         "behavioral": ["Tell me about a time you received difficult feedback. What did you change afterward?",
                        "Tell me about a time you disagreed with a teammate. What was the outcome?"],
         "dsa": ["How would you find duplicate values in a stream? Explain your data structure and its complexity.",
                 "How would you determine whether two strings contain the same characters with the same counts?"],
-        "situational": [f"Imagine you are responsible for {problem}. A stakeholder changes the requirements late. What do you do?"],
+        "situational": [f"Imagine you are responsible for {problem}. A dependency changes behavior shortly before release. What do you do?"],
         "hr": [f"What interests you about a {profile['role']} role, and what skill are you currently developing?"],
     }
     occurrences: dict[str, int] = {}
@@ -68,7 +75,7 @@ def build_plan(provider: LLMProvider, profile: dict, cap: int, charge: Charge | 
                           prompts=(list[Prompt], Field(min_length=len(kinds), max_length=len(kinds))))
     result = provider.generate(
         schema, f"The interviewer is {persona.name}. {STYLE_GUIDANCE[persona.style]} "
-        "Write exactly one distinct, concise interview question for each category in the given order. "
+        "Write one concise interview question per category in order. Use a different topic for each question, even if a category recurs. "
         "Use the role, level, difficulty and language, and reference supplied projects only when relevant. "
         "Avoid personal or protected characteristics. Do not include answers or an introduction.",
         {**profile, "categories_in_order": kinds}, fallback=lambda: {"prompts": mock_prompts(profile, kinds)},
@@ -83,17 +90,25 @@ def build_plan(provider: LLMProvider, profile: dict, cap: int, charge: Charge | 
 def build_follow_up(provider: LLMProvider, profile: dict, previous: dict, charge: Charge) -> dict:
     persona = find_persona(profile.get("interviewer_persona_id"))
 
+    difficulty = adaptive_difficulty(profile["difficulty"], previous.get("score", 6))
+
     def mock_follow_up():
         words = re.findall(r"[\w+-]+", previous["answer"])
-        excerpt = " ".join(words[:6])
-        skill = next(iter(profile["resume"].get("skills", [])), "")
-        topic = f" How could {skill} help?" if skill else " What would you check first?"
-        return {"prompt": f"You mentioned “{excerpt}”. Can you walk me through a concrete example?{topic}"}
+        excerpt = " ".join(words[:6])[:105]
+        anchor = f"You mentioned “{excerpt}”. " if excerpt else "Let’s build on your answer. "
+        concept = str(previous.get("missing_concept") or "").rstrip(".?!")[:110]
+        focus = f" Include {concept}." if concept else ""
+        probe = {
+            "Easy": "Can you walk me through a small example?",
+            "Medium": "Can you walk me through a concrete example?",
+            "Hard": "What trade-off would you make under tighter constraints, and how would you verify it?",
+        }[difficulty]
+        return {"prompt": anchor + probe + focus}
 
     output = provider.generate(
         FollowUp, f"The interviewer is {persona.name}. {STYLE_GUIDANCE[persona.style]} "
         "Ask one focused follow-up about the previous answer. Probe a decision, missing detail, "
-        "or practical example. Use the resume context only when it helps. Match the requested language.",
-        {**profile, "previous": previous}, fallback=mock_follow_up, max_output=280, charge=charge,
+        "or practical example at the follow-up difficulty. Avoid previously asked or planned questions. Match the requested language.",
+        {**profile, "previous": previous, "follow_up_difficulty": difficulty}, fallback=mock_follow_up, max_output=280, charge=charge,
     )
     return {"category": previous["category"], "prompt": output.prompt, "is_follow_up": True}

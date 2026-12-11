@@ -32,6 +32,12 @@ The Windows setup uses native PostgreSQL. Before using the alternative Compose s
 & 'D:\PostgreSQL\18\bin\pg_ctl.exe' stop -D 'D:\AI-Interview-Assistant\data\postgres' -m fast -w
 ```
 
+## Choose an interviewer
+
+On **Start Interview**, choose Maya or Sofia, Alex or Daniel, or **No preference**. The server resolves No preference when creating a session and keeps that interviewer for the whole interview. Preview a selected persona with **Play sample voice**. In **Settings**, set a default interviewer, preferred language and voice, speech speed, pitch, or mute. **Test voice** previews the current settings. Browser and OS voice availability determine which installed voice can play.
+
+New passwords require 12 characters. Existing accounts can continue signing in with their current password. The API limits JSON writes to 128 KiB and keeps the 5 MiB PDF limit. It redacts submitted values from validation errors.
+
 ## Configuration
 
 | Variable | Purpose |
@@ -127,6 +133,16 @@ Playwright uses ports 5180 and 8010 and runs against the migrated local PostgreS
 Browser speech recognition and synthesis depend on browser and OS support. Voice and language settings apply to browser speech. The camera uses a local video stream. PDF resume extraction requires selectable text, a PDF of 5 MiB or less, and at most 30 pages. OCR and OpenAI speech are outside this release. OpenAI-mode contracts are tested with simulated provider responses. Production in-memory rate limits apply to one API process.
 
 See [deployment instructions](docs/DEPLOYMENT.md) for Vercel with Railway or Render.
+
+The development setup installs Ruff, mypy, and pip-audit in the project venv. Run the full suite from the root:
+
+~~~powershell
+.\scripts\check-all.ps1 -Label local
+~~~
+
+It runs pytest with service coverage, Ruff, mypy, Alembic drift detection, pip-audit, TypeScript, ESLint, Vitest, the production build, Playwright and axe, and npm audit. PostgreSQL migration tests use a disposable schema on the local server. Logs are under data/logs/audit/local. See [AUDIT_REPORT.md](docs/AUDIT_REPORT.md) for findings and dependency advisories.
+
+The API exposes GET /health/live and GET /health/ready. GET /health still checks readiness for existing clients. POST /interviews/create accepts interviewer_persona_id, and GET/PATCH /auth/me includes default_interviewer_persona, voice_rate, voice_pitch, and voice_muted. The OpenAPI UI lists allowed values. Report responses include the selected interviewer's closing message.
 
 Run the read-only profile audit after setup to check common C: package caches and temp locations. Pass the setup start time to the script.
 

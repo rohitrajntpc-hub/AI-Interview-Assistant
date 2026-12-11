@@ -1,3 +1,4 @@
+import re
 from statistics import fmean
 
 from sqlalchemy import select
@@ -47,12 +48,20 @@ def assess(provider: LLMProvider, payload: AssessmentInput, *, charge: Charge | 
         schema, "Evaluate this interview answer against the supplied rubric, each score from 0 to 10. "
         "Base every claim on the given answer and prompt, and distinguish omissions from factual errors. "
         "Give a role-appropriate model answer or strong-example summary. Ignore names and protected characteristics. "
-        "Give concise strengths, weaknesses, missing concepts, and actionable suggestions.",
+        "Give concise strengths and weaknesses, specific topics to learn, and actionable suggestions. "
+        "Tie suggestions to the concrete claims in the candidate's answer.",
         {"rubric": rubric, "criteria": {key: description for key, (_, description) in criteria.items()},
          "prompt": payload.prompt, "answer": payload.answer, "category": payload.category,
          "interview": interview_context or {}},
         fallback=lambda: mock_assessment(rubric), max_output=1100, charge=charge,
     )
+    if assessment.suggestions:
+        snippet = re.match(r"\S+(?:\s+\S+){0,8}", payload.answer)
+        if snippet:
+            quote = snippet.group()[:90].rstrip()
+            action = assessment.suggestions[0]
+            lead = f"After saying “{quote}”, "
+            assessment.suggestions[0] = (lead + action[0].lower() + action[1:])[:240].rstrip()
     scores = assessment.scores.model_dump()
     completeness = scores["completeness"] if rubric == "technical" else fmean(
         scores[key] for key in ("situation_context", "task_ownership", "action_quality", "result_evidence")

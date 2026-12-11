@@ -12,7 +12,7 @@ type Assessment = {
 }
 type Evaluation = { source: 'mock' | 'openai'; rubric: string; overall: number; confidence: number; assessment: Assessment }
 type ReportData = Interview & {
-  source: 'mock' | 'openai'; answered_questions: number
+  source: 'mock' | 'openai'; answered_questions: number; closing_message: string
   summary: { metrics: Record<Metric, number | null>; strengths: string[]; weaknesses: string[]; learning_topics: string[]; next_steps: string[] }
   questions: { position: number; category: string; prompt: string; answer: string | null; evaluation: Evaluation | null }[]
 }
@@ -95,6 +95,7 @@ export function Report() {
     <section className="dashboard-hero completion-banner">
       <div><span className="completion-mark"><Check size={24} aria-hidden /></span>
         <h1>Interview Completed!</h1><p>{report.role} · {report.level} · {report.difficulty}{report.completed_at ? ' · ' + formatDate(report.completed_at) : ''}</p>
+        <p>{report.closing_message}</p>
         {report.source === 'mock' && <DemoBadge />}
       </div>
       <div className="completion-score">

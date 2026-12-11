@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
+from langsmith import tracing_context
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -61,7 +62,7 @@ def workflow_context(db: Session, interview: Interview, row: InterviewSession, u
         "interviewer_persona_id": interview.interviewer_persona_id,
         "difficulty": interview.difficulty, "duration": interview.duration, "language": user.profile.language,
         "resume": resume.details if resume and resume.user_id == user.id else None,
-        "cap": settings.max_questions, "charge": charge,
+        "cap": settings.max_questions, "charge": charge, "asked_prompts": [],
     }
 
 
@@ -70,11 +71,16 @@ def transition(db: Session, interview: Interview, row: InterviewSession, user: U
     if event != "complete" and row.source != provider.source:
         raise HTTPException(503, "Restore the original AI mode to continue this session.")
     context = workflow_context(db, interview, row, user, provider)
+    if event == "answer":
+        context["asked_prompts"] = list(db.scalars(select(InterviewQuestion.prompt).where(
+            InterviewQuestion.interview_id == interview.id
+        ).order_by(InterviewQuestion.position)))
     try:
-        result = workflow.invoke({
-            "event": event, "pending": row.pending, "asked": row.asked, "followups": row.followups,
-            "previous": previous or {}, "skip_follow_up": skip_follow_up,
-        }, context=context)
+        with tracing_context(enabled=False):
+            result = workflow.invoke({
+                "event": event, "pending": row.pending, "asked": row.asked, "followups": row.followups,
+                "previous": previous or {}, "skip_follow_up": skip_follow_up,
+            }, context=context)
     except HTTPException:
         # Persist reserved tokens across failed attempts, before writing answers or questions.
         db.commit()
@@ -148,7 +154,8 @@ def answer(db: Session, user: User, interview_id: str, payload: AnswerInput, pro
                                pause_seconds=min(payload.pause_seconds, interview.duration * 60))
     feedback = score_answer(db, user, interview, row, question, response, provider)
     previous = {"prompt": question.prompt, "category": question.category, "answer": payload.text,
-                "is_follow_up": question.is_follow_up}
+                "is_follow_up": question.is_follow_up, "score": feedback.overall,
+                "missing_concept": next(iter(feedback.assessment.missing_concepts), None)}
     transition(db, interview, row, user, provider, "answer", previous, payload.skip_follow_up)
     db.add(response)
     db.flush()

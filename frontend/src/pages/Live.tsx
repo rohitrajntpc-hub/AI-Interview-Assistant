@@ -72,8 +72,15 @@ function Camera({ suspended }: { suspended: boolean }) {
       if (request !== generation.current) { stream.getTracks().forEach(track => track.stop()); return }
       media.current = stream
       setOn(true)
-    } catch {
-      if (request === generation.current) setError('Camera access was unavailable. Check browser permissions.')
+    } catch (err) {
+      if (request === generation.current) {
+        const messages: Record<string, string> = {
+          NotAllowedError: 'Camera permission was denied. You can continue without the preview.',
+          NotFoundError: 'No camera was found. You can continue without the preview.',
+          NotReadableError: 'The camera is in use or unavailable. Close other apps and retry.',
+        }
+        setError(err instanceof DOMException ? messages[err.name] ?? 'Camera preview is unavailable.' : 'Camera preview is unavailable.')
+      }
     } finally {
       if (request === generation.current) setWaiting(false)
     }
@@ -153,6 +160,7 @@ function QuestionCard({ question, answer, busy, expired, error, controls, onText
     </div>
     <form className="form-stack question-form" onSubmit={formSubmit}>
       {speech.error && <ErrorBox message={speech.error} />}
+      {!speech.supported && <p className="voice-notice">Speech recognition is unavailable in this browser. You can type your answer.</p>}
       {speech.interim && <p className="muted" aria-live="off">{speech.interim}</p>}
       <label>Your Response<textarea ref={response} value={text} onChange={event => setText(event.target.value)} rows={4} maxLength={3200}
         disabled={expired || busy} placeholder={speech.supported && !textOnly ? 'Type your answer or use Speak.' : 'Type your answer here.'} required /></label>

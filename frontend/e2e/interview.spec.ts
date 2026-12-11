@@ -94,7 +94,23 @@ test('registers, resumes and downloads feedback with ' + persona.name + ' (' + p
       await page.getByRole('button', { name: 'Keep editing' }).click()
       await expect(page.getByLabel('Your Response')).toHaveValue(/I have built services/)
     }
-    await page.getByRole('button', { name: 'Send Answer' }).click()
+    if (persona.id === 'alex') {
+      const session = await context.request.post('http://localhost:8010/auth/refresh')
+      expect(session.ok()).toBeTruthy()
+      const headers = { Authorization: 'Bearer ' + (await session.json()).access_token }
+      const url = 'http://localhost:8010' + new URL(page.url()).pathname.replace('/interview/', '/interviews/')
+      const active = await (await context.request.get(url, { headers })).json()
+      const data = { question_id: active.current_question.id, text: await page.getByLabel('Your Response').inputValue() }
+      const duplicate = await Promise.all([
+        context.request.post(url + '/answer', { headers, data }),
+        context.request.post(url + '/answer', { headers, data }),
+      ])
+      expect(await Promise.all(duplicate.map(reply => reply.json().then(result => result.answered_questions)))).toEqual([1, 1])
+      page.once('dialog', dialog => dialog.accept())
+      await page.reload({ waitUntil: 'domcontentloaded' })
+    } else {
+      await page.getByRole('button', { name: 'Send Answer' }).click()
+    }
     await expect(page.getByText('Technical · Question 2')).toBeVisible()
     await page.reload()
     await expect(page.getByText('Technical · Question 2')).toBeVisible()
@@ -104,6 +120,7 @@ test('registers, resumes and downloads feedback with ' + persona.name + ' (' + p
     await page.getByRole('button', { name: 'End Interview', exact: true }).click()
     await page.getByRole('button', { name: 'End and view report' }).click()
     await expect(page.getByRole('heading', { name: 'Interview Completed!' })).toBeVisible()
+    await expect(page.getByText('Thanks for practicing with me.', { exact: false })).toContainText(persona.name)
 
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Download PDF' }).click()

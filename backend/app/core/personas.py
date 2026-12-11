@@ -56,4 +56,4 @@ def introduction(persona: Persona) -> str:
 
 
 def closing(persona: Persona) -> str:
-    return f"Thanks for practicing with me. I’m {persona.name}, and your feedback report is ready."
+    return f"m’m {persona.name}, and your feedback report is ready."

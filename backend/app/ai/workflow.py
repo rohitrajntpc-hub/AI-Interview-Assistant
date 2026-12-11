@@ -1,3 +1,4 @@
+import re
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -30,6 +31,7 @@ class Context(TypedDict):
     resume: dict | None
     cap: int
     charge: Charge
+    asked_prompts: list[str]
 
 
 def profile_analysis(state: InterviewState, runtime: Runtime[Context]):
@@ -57,7 +59,13 @@ def asking(state: InterviewState):
 
 def follow_up(state: InterviewState, runtime: Runtime[Context]):
     context = runtime.context
-    current = build_follow_up(context["provider"], state["profile"], state["previous"], context["charge"])
+    earlier = context["asked_prompts"] + [item["prompt"] for item in state["pending"]]
+    profile = {**state["profile"], "avoid_questions": earlier}
+    current = build_follow_up(context["provider"], profile, state["previous"], context["charge"])
+    def normalized(prompt: str) -> str:
+        return " ".join(re.findall(r"\w+", prompt.casefold()))
+    if normalized(current["prompt"]) in {normalized(prompt) for prompt in earlier}:
+        return next_question(state)
     return {"current": current, "asked": state["asked"] + 1,
             "followups": state["followups"] + 1, "phase": "follow_up"}
 

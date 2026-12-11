@@ -130,6 +130,17 @@ Pop-Location
 
 Playwright uses ports 5180 and 8010 and runs against the migrated local PostgreSQL database. It creates and removes a test account. PDF export uses ReportLab because the Windows WeasyPrint probe could not load `libgobject-2.0-0`. The automated accessibility checks cover the dashboard, live interview, and report on the browser flow.
 
+### Live conversation
+
+Pick an interviewer in Start Interview or set a default in Settings. Each interviewer introduces themselves as AI and can repeat, clarify, skip, or pause a question. The transcript persists on reload. Scores appear in the completed report.
+
+In Voice mode, click **Speak** to interrupt playback and arm the microphone. Review the editable transcript before sending. The default end-of-speech pause is 1800 ms. Set the frontend process variable below to any value from 1500 to 2500 ms before starting Vite.
+
+~~~powershell
+$env:VITE_SPEECH_END_MS = '2000'
+.\scripts\run-dev.ps1 frontend
+~~~
+
 Browser speech recognition and synthesis depend on browser and OS support. Voice and language settings apply to browser speech. The camera uses a local video stream. PDF resume extraction requires selectable text, a PDF of 5 MiB or less, and at most 30 pages. OCR and OpenAI speech are outside this release. OpenAI-mode contracts are tested with simulated provider responses. Production in-memory rate limits apply to one API process.
 
 See [deployment instructions](docs/DEPLOYMENT.md) for Vercel with Railway or Render.
@@ -138,9 +149,10 @@ The development setup installs Ruff, mypy, and pip-audit in the project venv. Ru
 
 ~~~powershell
 .\scripts\check-all.ps1 -Label local
+.\scripts\check-all.ps1 -SelfTest -Label round-1
 ~~~
 
-It runs pytest with service coverage, Ruff, mypy, Alembic drift detection, pip-audit, TypeScript, ESLint, Vitest, the production build, Playwright and axe, and npm audit. PostgreSQL migration tests use a disposable schema on the local server. Logs are under data/logs/audit/local. See [AUDIT_REPORT.md](docs/AUDIT_REPORT.md) for findings and dependency advisories.
+It runs pytest with service coverage, Ruff, mypy, Alembic drift detection, pip-audit, TypeScript, ESLint, Vitest, the production build, Playwright and axe, and npm audit. PostgreSQL migration tests create and drop a disposable database on the local server using the development database credentials. Use a local role with CREATE DATABASE permission. Logs are under data/logs/audit/local. The -SelfTest switch also runs the HTTP smoke test and C: profile audit, and saves logs and browser captures under data/logs/selftest/round-1. See [SELFTEST_REPORT.md](docs/SELFTEST_REPORT.md) for the latest test evidence.
 
 The API exposes GET /health/live and GET /health/ready. GET /health still checks readiness for existing clients. POST /interviews/create accepts interviewer_persona_id, and GET/PATCH /auth/me includes default_interviewer_persona, voice_rate, voice_pitch, and voice_muted. The OpenAPI UI lists allowed values. Report responses include the selected interviewer's closing message.
 

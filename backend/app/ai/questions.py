@@ -40,6 +40,7 @@ def resume_context(details: dict | None) -> dict:
 
 
 def mock_prompts(profile: dict, kinds: list[str]) -> list[str]:
+    persona = find_persona(profile.get("interviewer_persona_id"))
     technical, problem = ROLE_TOPICS[profile["role"]]
     context = profile["resume"]
     project = next(iter(context.get("projects", [])), "")
@@ -63,7 +64,13 @@ def mock_prompts(profile: dict, kinds: list[str]) -> list[str]:
     prompts = []
     for kind in kinds:
         index = occurrences.get(kind, 0)
-        prompts.append(bank[kind][index % len(bank[kind])])
+        prompt = bank[kind][index % len(bank[kind])]
+        first, _, rest = prompt.partition(" ")
+        if persona.style == "formal" and first in {"Explain", "Tell", "Describe", "Imagine"}:
+            prompt = "Please " + first.lower() + " " + rest
+        elif persona.style == "strict":
+            prompt += " Keep the answer concise."
+        prompts.append(prompt)
         occurrences[kind] = index + 1
     return prompts
 
@@ -95,7 +102,8 @@ def build_follow_up(provider: LLMProvider, profile: dict, previous: dict, charge
     def mock_follow_up():
         words = re.findall(r"[\w+-]+", previous["answer"])
         excerpt = " ".join(words[:6])[:105]
-        anchor = f"You mentioned “{excerpt}”. " if excerpt else "Let’s build on your answer. "
+        lead = {"friendly": "You mentioned", "formal": "You noted", "strict": "You said"}[persona.style]
+        anchor = f"{lead} “{excerpt}”. " if excerpt else "Let’s build on your answer. "
         concept = str(previous.get("missing_concept") or "").rstrip(".?!")[:110]
         focus = f" Include {concept}." if concept else ""
         probe = {

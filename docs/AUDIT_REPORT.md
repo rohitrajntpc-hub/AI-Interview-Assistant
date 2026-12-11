@@ -93,3 +93,36 @@ The backend targeted suite passed 21 tests with 94.75% service coverage. Vitest 
 - Generated feedback grounds the first action in a verbatim excerpt of the private answer. Reports include the saved interviewer's closing message. Empty speech has a repeat-or-type prompt.
 - The app invokes only the local LangGraph graph and explicitly disables optional LangSmith tracing in the transition scope. The mock API flow succeeded with the optional SDK JSON codec disabled by a regression guard. This reduces exposure in the tested application path while the unpatched transitive orjson package still appears in the dependency audit (A15).
 - Added both health probes to the API documentation and documented persona setup, browser voice behavior, request limits, and the D:-based check-all runner.
+
+## Phase 6 — final results
+
+The final rerun corrected the rendered closing message and confirmed that text mode persists when the next question appears. The final browser suite passed using Sofia and Alex. Alex's case sent two concurrent requests for the same question to PostgreSQL and both observed one saved answer. Sofia's case covered the sign-in return path and unsent-draft confirmation.
+
+| Check | Baseline | Final |
+| --- | --- | --- |
+| pytest / service coverage | 12 passed / 94.49% | 25 passed / 94.88% |
+| Ruff | 33 findings | 0 findings |
+| mypy | 1 discovery error | 0 issues across 32 source files |
+| TypeScript | 0 errors | 0 errors, including browser tests |
+| ESLint | 1 error | 0 errors or warnings |
+| Vitest | 5 passed | 10 passed |
+| Playwright | 1 case | 2 persona cases passed |
+| axe and screenshots | 9 responsive views | 18 views, zero axe violations in the tested WCAG A/AA rules |
+| Alembic | No schema drift | No schema drift and isolated PostgreSQL upgrade/downgrade passed |
+| Main JS / lazy chart | 455.18 kB / 411.98 kB | 347.17 kB / 412.02 kB |
+| npm audit | 0 vulnerabilities | 0 vulnerabilities |
+| pip-audit | 21 rows including duplicates in two packages | 4 orjson advisories with no fixed release listed |
+
+| Severity | Findings | Fixed | Remaining |
+| --- | ---: | ---: | ---: |
+| Critical | 0 | 0 | 0 |
+| High | 4 | 3 | 1 |
+| Medium | 7 | 7 | 0 |
+| Low | 4 | 3 | 1 |
+| Total | 15 | 13 | 2 |
+
+The two outstanding items are upstream orjson advisories (A15) and the duplicate-registration status signal (A09). The full check command returns a nonzero status for the upstream advisories. The check does not suppress them.
+
+Final command logs and file/dependency inventories are in data/logs/audit/final-verified. Eighteen full-page screenshots, nine per persona, are in work/persona-audit. The screenshots cover dashboard, live interview, and report at 360, 768, and 1280 px. Common C: cache and temp locations had no project writes in the checked window. The C: entries tied to this work were the Codex-provided input attachment, chat transcript, and empty default workspace directories. See the exact paths in data/logs/audit/final-verified/d-drive-audit.txt.
+
+Physical microphone input, audibility and installed voice quality across operating systems, live OpenAI calls, and cloud deployment were outside final verification. The existing completed report remains accessible after older data is migrated. Rate limiting is per process. The application asks OpenAI for semantically distinct topics and rejects normalized text duplicates; perfect semantic deduplication is not established.

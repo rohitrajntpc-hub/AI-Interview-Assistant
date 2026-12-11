@@ -110,14 +110,13 @@ function Timer({ until, onExpiry }: { until: string | null; onExpiry: (expired: 
     {Math.floor(seconds / 60).toString().padStart(2, '0')}:{(seconds % 60).toString().padStart(2, '0')}</span>
 }
 
-function QuestionCard({ question, answer, busy, expired, error, controls, onTextOnly, onListening, onDraft, ending }: {
+function QuestionCard({ question, answer, busy, expired, error, controls, textOnly, onTextOnly, onListening, onDraft, ending }: {
   question: Question; answer: (data: Record<string, unknown>) => void; busy: boolean; expired: boolean
-  error?: string; controls: ReactNode; onTextOnly: (value: boolean) => void
+  error?: string; controls: ReactNode; textOnly: boolean; onTextOnly: (value: boolean) => void
   onListening: (value: boolean) => void; onDraft: (value: boolean) => void; ending: boolean
 }) {
   const { user } = useAuth()
   const [text, setText] = useState('')
-  const [textOnly, setTextOnly] = useState(false)
   const [usedVoice, setUsedVoice] = useState(false)
   const response = useRef<HTMLTextAreaElement>(null)
   const speech = useSpeechRecognition(user?.language ?? 'en-US', words => {
@@ -135,7 +134,6 @@ function QuestionCard({ question, answer, busy, expired, error, controls, onText
       speech.cancel()
       response.current?.focus()
     }
-    setTextOnly(!textOnly)
     onTextOnly(!textOnly)
   }
 
@@ -250,7 +248,7 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
       {mute.isError && <ErrorBox message={errorText(mute.error)} />}
       {expired && <p className="notice" role="status">Time is up. End the interview to keep the answers you submitted.</p>}
       <QuestionCard key={question.id} question={question} answer={answer.mutate} busy={answer.isPending || complete.isPending}
-        expired={expired} ending={ending} onTextOnly={setAnswerMode} onListening={updateListening} onDraft={setDirty} error={answer.isError ? errorText(answer.error) : undefined} controls={<>
+        expired={expired} ending={ending} textOnly={textOnly} onTextOnly={setAnswerMode} onListening={updateListening} onDraft={setDirty} error={answer.isError ? errorText(answer.error) : undefined} controls={<>
           {<button type="button" className="button secondary small" disabled={mute.isPending}
             onClick={() => { if (!muted) stop(); mute.mutate(!muted) }}>
             {muted ? <Volume2 size={17} aria-hidden /> : <VolumeX size={17} aria-hidden />}

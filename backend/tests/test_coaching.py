@@ -17,6 +17,7 @@ def test_followups_adapt_to_score_and_missing_concept():
               "answer": "I use input validation to handle malformed data.", "missing_concept": "Boundary conditions"}
     easy = build_follow_up(MockProvider(), PROFILE, {**answer, "score": 4}, lambda _: None)
     hard = build_follow_up(MockProvider(), PROFILE, {**answer, "score": 9}, lambda _: None)
+    assert easy["prompt"].startswith("You noted")
     assert "small example" in easy["prompt"]
     assert "trade-off" in hard["prompt"]
     assert "Boundary conditions" in easy["prompt"] and "Boundary conditions" in hard["prompt"]
@@ -28,6 +29,7 @@ def test_long_plan_has_distinct_topics_and_named_intro():
     assert PERSONAS["sofia"].name in plan[0]["prompt"]
     technical = [item["prompt"] for item in plan if item["category"] == "technical"]
     assert len(technical) == 2
+    assert technical[0].startswith("Please explain")
     assert sum("iterators" in prompt for prompt in technical) == 1
 
 

@@ -93,6 +93,7 @@ test('registers, resumes and downloads feedback with ' + persona.name + ' (' + p
       await expect(page.getByRole('alertdialog', { name: 'Leave this interview?' })).toBeVisible()
       await page.getByRole('button', { name: 'Keep editing' }).click()
       await expect(page.getByLabel('Your Response')).toHaveValue(/I have built services/)
+      await page.getByRole('button', { name: 'Switch to Text' }).click()
     }
     if (persona.id === 'alex') {
       const session = await context.request.post('http://localhost:8010/auth/refresh')
@@ -112,6 +113,7 @@ test('registers, resumes and downloads feedback with ' + persona.name + ' (' + p
       await page.getByRole('button', { name: 'Send Answer' }).click()
     }
     await expect(page.getByText('Technical · Question 2')).toBeVisible()
+    if (persona.id === 'sofia') await expect(page.getByRole('button', { name: 'Switch to Voice' })).toBeVisible()
     await page.reload()
     await expect(page.getByText('Technical · Question 2')).toBeVisible()
     await page.getByLabel('Your Response').fill('I use generators for lazy iteration, wrap I/O with error handling, and test empty input.')

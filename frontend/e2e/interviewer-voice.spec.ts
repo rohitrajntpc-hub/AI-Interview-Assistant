@@ -46,8 +46,10 @@ test('turn-taking, silence and speech cancellation with ' + persona, async ({ pa
   const password = 'voice-e2e-long-password'
   const email = randomUUID() + '@example.com'
   const api = 'http://localhost:8010'
-  const auth = await context.request.post(api + '/auth/register', { data: { name: 'Voice test', email, password } })
-  expect(auth.status()).toBe(201)
+  const registered = await context.request.post(api + '/auth/register', { data: { name: 'Voice test', email, password } })
+  expect(registered.status()).toBe(202)
+  const auth = await context.request.post(api + '/auth/login', { data: { email, password } })
+  expect(auth.status()).toBe(200)
   const headers = { Authorization: 'Bearer ' + (await auth.json()).access_token }
   const setup = await context.request.post(api + '/interviews/create', {
     headers, data: { role: 'Python', level: 'Entry', difficulty: 'Medium', duration: 10, interviewer_persona_id: persona },

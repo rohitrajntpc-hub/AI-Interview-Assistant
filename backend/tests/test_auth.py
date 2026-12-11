@@ -5,7 +5,9 @@ def account(client, name="Ada"):
     email = f"{uuid4().hex}@example.com"
     password = "long-test-password"
     response = client.post("/auth/register", json={"email": email, "password": password, "name": name})
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
+    response = client.post("/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200, response.text
     return response, email, password
 
 
@@ -33,6 +35,20 @@ def test_profile_and_rotation(client):
 def test_login_validation(client):
     _, email, password = account(client)
     assert client.post("/auth/login", json={"email": email, "password": "wrong-password"}).status_code == 401
-    assert client.post("/auth/register", json={"email": email.upper(), "password": password, "name": "Another"}).status_code == 409
     assert client.post("/auth/register", json={"email": "invalid", "password": password, "name": "Another"}).status_code == 422
     assert client.post("/auth/refresh", headers={"origin": "https://untrusted.example"}).status_code == 403
+
+
+def test_signup_does_not_signal_email_existence_or_change_existing_credentials(client):
+    email = f"{uuid4().hex}@example.com"
+    first = client.post("/auth/register", json={"email": email, "password": "original-password", "name": "Original"})
+    duplicate = client.post("/auth/register", json={
+        "email": email.upper(), "password": "different-password", "name": "Another",
+    })
+    assert first.status_code == duplicate.status_code == 202
+    assert first.content == duplicate.content
+    assert "set-cookie" not in first.headers and "set-cookie" not in duplicate.headers
+    assert "access_token" not in first.json()
+    assert client.post("/auth/login", json={"email": email, "password": "different-password"}).status_code == 401
+    original = client.post("/auth/login", json={"email": email, "password": "original-password"})
+    assert original.status_code == 200 and original.json()["user"]["name"] == "Original"

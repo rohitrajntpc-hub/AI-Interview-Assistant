@@ -24,16 +24,16 @@ def now():
     return datetime.now(UTC)
 
 
-def create_user(db: Session, payload: Register) -> User:
+def create_user(db: Session, payload: Register) -> None:
     user = User(email=payload.email.casefold(), password_hash=bcrypt.hashpw(
         payload.password.encode(), bcrypt.gensalt()).decode(), profile=UserProfile(name=payload.name))
     db.add(user)
     try:
-        db.flush()
-    except IntegrityError as error:
+        db.commit()
+    except IntegrityError:
         db.rollback()
-        raise HTTPException(409, "An account with that email already exists.") from error
-    return user
+        if db.scalar(select(User.id).where(User.email == payload.email.casefold())) is None:
+            raise
 
 
 def authenticate(db: Session, payload: Login) -> User:

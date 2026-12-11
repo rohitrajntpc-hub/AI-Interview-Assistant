@@ -67,8 +67,13 @@ api.interceptors.response.use(response => {
   return api.request(request)
 })
 
-export async function signIn(mode: 'login' | 'register', values: { email: string; password: string; name?: string }) {
-  const { data } = await cookieApi.post<AuthResult>('/auth/' + mode, values)
+export async function registerAccount(values: { email: string; password: string; name: string }) {
+  const { data } = await cookieApi.post<{ message: string }>('/auth/register', values)
+  return data.message
+}
+
+export async function signIn(values: { email: string; password: string }) {
+  const { data } = await cookieApi.post<AuthResult>('/auth/login', values)
   setToken(data.access_token)
   return data.user
 }

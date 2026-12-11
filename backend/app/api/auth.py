@@ -58,9 +58,10 @@ def signed_in(response: Response, db: Session, user: User) -> AuthResult:
     return AuthResult(access_token=auth.access_token(user.id), user=auth.profile(user))
 
 
-@router.post("/register", status_code=201, dependencies=[auth_limit, Depends(require_origin)])
-def register(payload: Register, response: Response, db: DB) -> AuthResult:
-    return signed_in(response, db, auth.create_user(db, payload))
+@router.post("/register", status_code=202, dependencies=[auth_limit, Depends(require_origin)])
+def register(payload: Register, db: DB) -> dict[str, str]:
+    auth.create_user(db, payload)
+    return {"message": "You can sign in with your email and password or use your existing account."}
 
 
 @router.post("/login", dependencies=[auth_limit, Depends(require_origin)])

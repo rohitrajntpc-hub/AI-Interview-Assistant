@@ -62,6 +62,11 @@ test('registers, resumes and downloads feedback with ' + persona.name + ' (' + p
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByRole('status')).toHaveText(/You can sign in/)
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click()
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   try {
     await expect(page.getByRole('heading', { name: 'Welcome back, Ada' })).toBeVisible()
     await expect(page.getByText('Demo mode – not real AI evaluation').first()).toBeVisible()

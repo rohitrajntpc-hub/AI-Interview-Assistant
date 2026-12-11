@@ -45,7 +45,8 @@ def document() -> bytes:
 
 def register(client: httpx.Client, name: str) -> tuple[str, dict]:
     email = f"selftest-{uuid4().hex}@example.com"
-    response = call(client, "POST", "/auth/register", 201, json={"email": email, "name": name, "password": PASSWORD})
+    call(client, "POST", "/auth/register", 202, json={"email": email, "name": name, "password": PASSWORD})
+    response = call(client, "POST", "/auth/login", 200, json={"email": email, "password": PASSWORD})
     client.headers["Authorization"] = "Bearer " + response.json()["access_token"]
     return email, response.json()
 

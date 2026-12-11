@@ -154,6 +154,8 @@ The development setup installs Ruff, mypy, and pip-audit in the project venv. Ru
 
 It runs pytest with service coverage, Ruff, mypy, Alembic drift detection, pip-audit, TypeScript, ESLint, Vitest, the production build, Playwright and axe, and npm audit. PostgreSQL migration tests create and drop a disposable database on the local server using the development database credentials. Use a local role with CREATE DATABASE permission. Logs are under data/logs/audit/local. The -SelfTest switch also runs the HTTP smoke test and C: profile audit, and saves logs and browser captures under data/logs/selftest/round-1. See [SELFTEST_REPORT.md](docs/SELFTEST_REPORT.md) for the latest test evidence.
 
+Registration returns the same HTTP 202 message without a session cookie for new and existing email addresses. Sign in through POST /auth/login to start a session.
+
 The API exposes GET /health/live and GET /health/ready. GET /health still checks readiness for existing clients. POST /interviews/create accepts interviewer_persona_id, and GET/PATCH /auth/me includes default_interviewer_persona, voice_rate, voice_pitch, and voice_muted. The OpenAPI UI lists allowed values. Report responses include the selected interviewer's closing message.
 
 Run the read-only profile audit after setup to check common C: package caches and temp locations. Pass the setup start time to the script.

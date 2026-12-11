@@ -32,6 +32,7 @@ class Context(TypedDict):
     cap: int
     charge: Charge
     asked_prompts: list[str]
+    memory_summary: list[str]
 
 
 def profile_analysis(state: InterviewState, runtime: Runtime[Context]):
@@ -60,7 +61,7 @@ def asking(state: InterviewState):
 def follow_up(state: InterviewState, runtime: Runtime[Context]):
     context = runtime.context
     earlier = context["asked_prompts"] + [item["prompt"] for item in state["pending"]]
-    profile = {**state["profile"], "avoid_questions": earlier}
+    profile = {**state["profile"], "avoid_questions": earlier, "earlier_answer_summary": context["memory_summary"]}
     current = build_follow_up(context["provider"], profile, state["previous"], context["charge"])
     def normalized(prompt: str) -> str:
         return " ".join(re.findall(r"\w+", prompt.casefold()))

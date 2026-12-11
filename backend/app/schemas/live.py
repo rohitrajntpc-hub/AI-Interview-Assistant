@@ -11,6 +11,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.ai.conversation import ReplyKind
 from app.schemas.interview import InterviewSummary
 
 Category = Literal["intro", "technical", "dsa", "project", "behavioral", "situational", "hr"]
@@ -44,7 +45,19 @@ class QuestionView(BaseModel):
     is_follow_up: bool
 
 
+class ConversationMessage(BaseModel):
+    id: str
+    speaker: Literal["candidate", "interviewer"]
+    text: str | None = None
+    spoken_text: str | None = None
+    kind: ReplyKind
+    created_at: datetime
+    question_id: str | None = None
+
+
 class InterviewDetail(InterviewSummary):
+    conversation: list[ConversationMessage] = Field(default_factory=list)
+    paused_at: datetime | None = None
     source: Source
     phase: str
     current_question: QuestionView | None
@@ -56,6 +69,7 @@ class InterviewDetail(InterviewSummary):
 
 class AnswerInput(BaseModel):
     question_id: UUID
+    turn_id: UUID | None = None
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=3200)]
     mode: Literal["text", "voice"] = "text"
     pause_seconds: float = Field(default=0, ge=0, le=1800, allow_inf_nan=False)

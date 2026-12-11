@@ -29,6 +29,9 @@ class InterviewSession(Base):
     followups: Mapped[int] = mapped_column(Integer, default=0)
     tokens: Mapped[int] = mapped_column(Integer, default=0)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    conversation: Mapped[list] = mapped_column(JSON, server_default="[]")
+    paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    paused_seconds: Mapped[int] = mapped_column(Integer, server_default="0")
 
 
 class InterviewQuestion(Base):

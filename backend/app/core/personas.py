@@ -47,12 +47,9 @@ def find_persona(value: object) -> Persona:
 
 
 def introduction(persona: Persona) -> str:
-    greetings: dict[Style, str] = {
-        "friendly": f"Hi, I’m {persona.name}, your AI interviewer. I’m glad you’re here.",
-        "formal": f"Welcome. I’m {persona.name}, and I’ll conduct your interview today.",
-        "strict": f"I’m {persona.name}, your AI interviewer. Let’s begin.",
-    }
-    return greetings[persona.style] + " To start, tell me about yourself and what drew you to this role."
+    greeting = {"friendly": "Hi", "formal": "Welcome", "strict": "Hello"}[persona.style]
+    return (f"{greeting}, I’m {persona.name}, your AI interviewer. How are you feeling today? "
+            "To start, tell me about yourself and what drew you to this role.")
 
 
 def closing(persona: Persona) -> str:

@@ -79,8 +79,30 @@ test('turn-taking, silence and speech cancellation with ' + persona, async ({ pa
     await page.clock.runFor(1900)
     await expect(page.getByRole('button', { name: 'Send Answer' })).toBeEnabled()
     await page.getByLabel('Your Response').fill('I built a Python service and tested it.')
+    let streamed = false
+    let fallback = false
+    const answerPath = '**/interviews/*/answer'
+    if (persona === 'daniel') {
+      await page.route(answerPath, async route => {
+        if (route.request().headers().accept === 'text/event-stream') {
+          const saved = await route.fetch()
+          expect(saved.headers()['content-type']).toContain('text/event-stream')
+          streamed = true
+          await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'event: working\ndata: {}\n\n' })
+          return
+        }
+        fallback = true
+        await route.continue()
+      })
+    }
     await page.getByRole('button', { name: 'Send Answer' }).click()
     await expect(page.getByText('Technical · Question 2')).toBeVisible()
+    if (persona === 'daniel') {
+      expect(streamed && fallback).toBe(true)
+      await page.unroute(answerPath)
+      await expect(page.getByRole('list', { name: 'Conversation history' })
+        .getByText('I built a Python service and tested it.', { exact: true })).toHaveCount(1)
+    }
 
     const draft = 'I would check how generators handle exhaustion.'
     await page.getByLabel('Your Response').fill(draft)

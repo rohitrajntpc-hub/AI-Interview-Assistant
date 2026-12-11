@@ -134,6 +134,8 @@ Playwright uses ports 5180 and 8010 and runs against the migrated local PostgreS
 
 Pick an interviewer in Start Interview or set a default in Settings. Each interviewer introduces themselves as AI and can repeat, clarify, skip, or pause a question. The transcript persists on reload. Scores appear in the completed report.
 
+The live answer endpoint supports Server-Sent Events with the same authenticated POST used for JSON. The browser previews validated reply sentences as they arrive. If the stream is unavailable or drops before confirmation, the same turn ID lets the browser safely retry with JSON. The saved reply supplies the transcript and sentence-by-sentence speech.
+
 In Voice mode, click **Speak** to interrupt playback and arm the microphone. Review the editable transcript before sending. The default end-of-speech pause is 1800 ms. Set the frontend process variable below to any value from 1500 to 2500 ms before starting Vite.
 
 ~~~powershell

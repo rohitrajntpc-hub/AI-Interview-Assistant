@@ -1,4 +1,6 @@
+import json
 from datetime import timedelta
+from uuid import uuid4
 
 from test_auth import account, token
 
@@ -129,3 +131,34 @@ def test_provider_failure_preserves_ready_state_and_budget(client, monkeypatch):
         assert client.post(url + "/complete", headers=headers).status_code == 200
     finally:
         app.dependency_overrides.pop(get_provider, None)
+
+
+def test_sentence_stream_and_json_retry_share_one_saved_turn(client):
+    owner, *_ = account(client)
+    outsider, *_ = account(client, "Other")
+    headers = token(owner)
+    url = create(client, headers)
+    question = client.post(url + "/start", headers=headers).json()["current_question"]
+    path = url + "/answer"
+    payload = {"question_id": question["id"], "turn_id": str(uuid4()), "text": "I built and tested an import job."}
+    stream_headers = {**headers, "Accept": "text/event-stream"}
+    forbidden = client.post(path, headers={**token(outsider), "Accept": "text/event-stream"}, json=payload)
+    assert forbidden.status_code == 404
+    streamed = client.post(path, headers=stream_headers, json=payload)
+    assert streamed.status_code == 200 and streamed.headers["content-type"].startswith("text/event-stream")
+    assert "no-store" in streamed.headers["cache-control"]
+    events = [(name.removeprefix("event: "), json.loads(data.removeprefix("data: ")))
+              for name, data in (frame.splitlines() for frame in streamed.text.strip().split("\n\n"))]
+    assert events[0] == ("working", {})
+    assert events[-1][0] == "complete"
+    detail = events[-1][1]
+    assert detail["answered_questions"] == 1
+    sentences = [data for name, data in events if name == "sentence"]
+    assert " ".join(sentences) == detail["conversation"][-1]["spoken_text"]
+    assert detail["conversation"][-2]["id"] == payload["turn_id"]
+    fallback = client.post(path, headers=headers, json=payload)
+    assert fallback.json() == detail
+    stale = client.post(path, headers=stream_headers, json={
+        **payload, "turn_id": str(uuid4()), "text": "Another answer to a previous question.",
+    })
+    assert "event: error" in stale.text and '"status": 409' in stale.text and "event: complete" not in stale.text

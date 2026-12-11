@@ -6,6 +6,7 @@ import { DemoBadge, ErrorBox, Loading, PageHeading } from '../components/UI'
 import { InterviewAvatar } from '../components/InterviewAvatar'
 import { DraftGuard } from '../components/DraftGuard'
 import { ConversationTranscript, type ConversationTurn } from '../components/ConversationTranscript'
+import { sendInterviewAnswer } from '../services/interviewerStream'
 import { thinkingDelay } from '../services/turnTiming'
 import { useAuth } from '../context/Auth'
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition'
@@ -204,15 +205,27 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
   const [revealing, setRevealing] = useState(false)
   const [draftRevision, setDraftRevision] = useState(0)
   const reveal = useRef<number>()
-  useEffect(() => () => window.clearTimeout(reveal.current), [])
+  const answerRequest = useRef<AbortController>()
+  const [streamText, setStreamText] = useState('')
+  useEffect(() => () => {
+    window.clearTimeout(reveal.current)
+    answerRequest.current?.abort()
+  }, [])
   const paused = detail.paused_at
   const answer = useMutation({
-    mutationFn: async ({ payload }: { payload: Record<string, unknown>; fromDraft?: boolean }) => (await api.post<Detail>('/interviews/' + detail.id + '/answer', payload)).data,
+    mutationFn: ({ payload }: { payload: Record<string, unknown>; fromDraft?: boolean }) => {
+      const controller = new AbortController()
+      answerRequest.current = controller
+      setStreamText('')
+      return sendInterviewAnswer<Detail>('/interviews/' + detail.id + '/answer', payload, controller.signal, setStreamText)
+    },
+    onError: () => setStreamText(''),
     onSuccess: (row, { fromDraft }) => {
       window.clearTimeout(reveal.current)
       setRevealing(true)
       reveal.current = window.setTimeout(() => {
         setRevealing(false)
+        setStreamText('')
         if (fromDraft) {
           setDirty(false)
           setDraftRevision(revision => revision + 1)
@@ -284,6 +297,7 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
       {mute.isError && <ErrorBox message={errorText(mute.error)} />}
       {expired && <p className="notice" role="status">Time is up. End the interview to keep the answers you submitted.</p>}
       <ConversationTranscript turns={detail.conversation} name={persona.name} />
+      {streamText && <p className="voice-notice">{streamText}</p>}
       <QuestionCard key={question.id + ':' + draftRevision} question={question} answer={payload => { stop(); answer.mutate({ payload, fromDraft: true }) }} busy={thinking || ending}
         onRepeat={() => requestConversation('repeat that')} muted={muted} paused={Boolean(paused)}
         expired={expired} ending={ending} textOnly={textOnly} onTextOnly={setAnswerMode} onListening={updateListening} onDraft={setDirty} error={answer.isError ? (errorText(answer.error).includes('AI provider') ? 'Sorry, I lost my train of thought. Can we try that again?' : errorText(answer.error)) : undefined} controls={<>

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -32,7 +32,7 @@ class InterviewSummary(BaseModel):
     @field_validator("created_at", "completed_at", mode="after")
     @classmethod
     def utc_timestamp(cls, value: datetime | None) -> datetime | None:
-        return value.replace(tzinfo=timezone.utc) if value is not None and value.tzinfo is None else value
+        return value.replace(tzinfo=UTC) if value is not None and value.tzinfo is None else value
 
 
 class Dashboard(BaseModel):

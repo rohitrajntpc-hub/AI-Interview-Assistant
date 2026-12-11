@@ -1,10 +1,10 @@
 from io import BytesIO
 
 from pypdf import PdfWriter
-from pypdf.generic import (DecodedStreamObject, DictionaryObject, NameObject)
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+from test_auth import account, token
 
 from app.services.resumes import MAX_PDF_BYTES, file_path
-from test_auth import account, token
 
 
 def sample_pdf(lines=None):

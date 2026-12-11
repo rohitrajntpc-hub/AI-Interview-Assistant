@@ -4,6 +4,9 @@ from uuid import uuid4
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, String, false, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from app.core.personas import PersonaPreference
+from app.schemas.auth import Language, Theme
+
 
 def new_id() -> str:
     return str(uuid4())
@@ -27,9 +30,9 @@ class UserProfile(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
     voice: Mapped[str] = mapped_column(String(150), default="")
-    language: Mapped[str] = mapped_column(String(16), default="en-US")
-    theme: Mapped[str] = mapped_column(String(12), default="light")
-    default_interviewer_persona: Mapped[str] = mapped_column(String(20), server_default="random")
+    language: Mapped[Language] = mapped_column(String(16), default="en-US")
+    theme: Mapped[Theme] = mapped_column(String(12), default="light")
+    default_interviewer_persona: Mapped[PersonaPreference] = mapped_column(String(20), server_default="random")
     voice_rate: Mapped[float] = mapped_column(Float, server_default="1")
     voice_pitch: Mapped[float] = mapped_column(Float, server_default="1")
     voice_muted: Mapped[bool] = mapped_column(Boolean, server_default=false())

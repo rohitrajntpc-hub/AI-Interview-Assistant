@@ -22,7 +22,7 @@ def remove_user_files(user_id: str):
     key = str(UUID(user_id))
     staged: list[tuple[Path, Path]] = []
     try:
-        for base in {settings.upload_dir.resolve(), settings.report_dir.resolve()}:
+        for base in {settings.uploads.resolve(), settings.reports.resolve()}:
             folder = base / key
             pending = base / f"{key}.deleting"
             if folder.exists():

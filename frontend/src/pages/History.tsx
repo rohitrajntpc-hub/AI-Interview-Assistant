@@ -17,7 +17,7 @@ export function History({ reports = false }: { reports?: boolean }) {
   const params = { search: search || undefined, role: role || undefined, status: reports ? 'completed' : status || undefined,
     sort, offset: page * pageSize, limit: pageSize + 1 }
   const query = useQuery({
-    queryKey: ['history', params], queryFn: async () => (await api.get<Interview[]>(reports ? '/reports' : '/interviews', { params })).data,
+    queryKey: ['history', reports, params], queryFn: async ({ signal }) => (await api.get<Interview[]>(reports ? '/reports' : '/interviews', { params, signal })).data,
   })
   const results = query.data?.slice(0, pageSize)
   return <>

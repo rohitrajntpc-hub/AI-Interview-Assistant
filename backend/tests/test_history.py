@@ -1,8 +1,9 @@
+from test_auth import account, token
+
 from app.database import get_db
 from app.main import app
 from app.models.interview import Interview
 from app.models.live import InterviewSession
-from test_auth import account, token
 
 
 def test_dashboard_history_and_ownership(client, monkeypatch):

@@ -8,7 +8,14 @@ from app.core import settings
 from app.core.rate_limit import RateLimiter
 from app.database import get_db
 from app.models import User
-from app.schemas.auth import AuthResult, Login, Profile, ProfilePatch, Register, DeleteAccount
+from app.schemas.auth import (
+    AuthResult,
+    DeleteAccount,
+    Login,
+    Profile,
+    ProfilePatch,
+    Register,
+)
 from app.services import auth
 
 router = APIRouter(prefix="/auth", tags=["auth"])

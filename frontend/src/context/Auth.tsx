@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { refresh, type Profile } from '../services/api'
@@ -23,7 +24,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setConnectionError(false)
     refresh().then(
       info => { if (active) updateUser(info.user) },
-      error => { if (active) setConnectionError(error.response?.status !== 401) },
+      error => { if (active) setConnectionError(!isAxiosError(error) || error.response?.status !== 401) },
     ).finally(() => { if (active) setLoading(false) })
     const expire = () => { queryClient.clear(); updateUser(null) }
     window.addEventListener('session-expired', expire)

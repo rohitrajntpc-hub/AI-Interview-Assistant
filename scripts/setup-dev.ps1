@@ -64,7 +64,8 @@ try {
         Invoke-Checked $Python @('-c','import sys; assert sys.version_info >= (3, 11), sys.version')
         Invoke-Checked $Python @('-m','venv','backend\.venv')
     }
-    Invoke-Checked $venv @('-m','pip','install','-r','backend\requirements.txt')
+    Invoke-Checked $venv @('-m','pip','install','--upgrade','pip>=26.2,<27','setuptools>=84.1,<85')
+    Invoke-Checked $venv @('-m','pip','install','-r','backend\requirements.txt','-r','backend\requirements-dev.txt')
     Push-Location frontend
     try {
         $command = if (Test-Path package-lock.json) { 'ci' } else { 'install' }

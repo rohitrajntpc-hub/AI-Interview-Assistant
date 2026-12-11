@@ -4,6 +4,7 @@ import { Link, Navigate, useParams } from 'react-router-dom'
 import { ArrowRight, Check, Clock3, Keyboard, Mic, MicOff, PhoneOff, Send, Video, VideoOff, Volume2, VolumeX } from 'lucide-react'
 import { DemoBadge, ErrorBox, Loading, PageHeading } from '../components/UI'
 import { InterviewAvatar } from '../components/InterviewAvatar'
+import { DraftGuard } from '../components/DraftGuard'
 import { useAuth } from '../context/Auth'
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition'
 import { useInterviewerVoice } from '../hooks/useInterviewerVoice'
@@ -102,10 +103,10 @@ function Timer({ until, onExpiry }: { until: string | null; onExpiry: (expired: 
     {Math.floor(seconds / 60).toString().padStart(2, '0')}:{(seconds % 60).toString().padStart(2, '0')}</span>
 }
 
-function QuestionCard({ question, answer, busy, expired, error, controls, onTextOnly, onListening, ending }: {
+function QuestionCard({ question, answer, busy, expired, error, controls, onTextOnly, onListening, onDraft, ending }: {
   question: Question; answer: (data: Record<string, unknown>) => void; busy: boolean; expired: boolean
   error?: string; controls: ReactNode; onTextOnly: (value: boolean) => void
-  onListening: (value: boolean) => void; ending: boolean
+  onListening: (value: boolean) => void; onDraft: (value: boolean) => void; ending: boolean
 }) {
   const { user } = useAuth()
   const [text, setText] = useState('')
@@ -117,6 +118,7 @@ function QuestionCard({ question, answer, busy, expired, error, controls, onText
     setUsedVoice(true)
   })
 
+  useEffect(() => { onDraft(Boolean(text.trim())) }, [onDraft, text])
   useEffect(() => { onListening(speech.listening) }, [onListening, speech.listening])
   const cancelSpeech = speech.cancel
   useEffect(() => { if (expired || ending) cancelSpeech() }, [cancelSpeech, ending, expired])
@@ -181,13 +183,14 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
   const [listening, setListening] = useState(false)
   const [textOnly, setTextOnly] = useState(false)
   const [confirm, setConfirm] = useState(false)
+  const [dirty, setDirty] = useState(false)
   const answer = useMutation({
     mutationFn: async (payload: Record<string, unknown>) => (await api.post<Detail>('/interviews/' + detail.id + '/answer', payload)).data,
-    onSuccess: update,
+    onSuccess: row => { setDirty(false); update(row) },
   })
   const complete = useMutation({
     mutationFn: async () => (await api.post<Detail>('/interviews/' + detail.id + '/complete')).data,
-    onSuccess: update,
+    onSuccess: row => { setDirty(false); update(row) },
   })
 
   const mute = useMutation({
@@ -221,6 +224,7 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
   if (!question) return <ErrorBox message="The question could not be loaded. Reload the interview to continue." retry={() => window.location.reload()} />
 
   return <div className="live-grid">
+    <DraftGuard dirty={dirty && !ending} />
     <section className="card live-card">
       <div className="section-head live-card-head">
         <div><h2>{persona.name} <span className="interviewer-label">AI Interviewer</span></h2><span className="interview-active-pill">In Progress</span></div>
@@ -238,7 +242,7 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
       {mute.isError && <ErrorBox message={errorText(mute.error)} />}
       {expired && <p className="notice" role="status">Time is up. End the interview to keep the answers you submitted.</p>}
       <QuestionCard key={question.id} question={question} answer={answer.mutate} busy={answer.isPending || complete.isPending}
-        expired={expired} ending={ending} onTextOnly={setAnswerMode} onListening={updateListening} error={answer.isError ? errorText(answer.error) : undefined} controls={<>
+        expired={expired} ending={ending} onTextOnly={setAnswerMode} onListening={updateListening} onDraft={setDirty} error={answer.isError ? errorText(answer.error) : undefined} controls={<>
           {<button type="button" className="button secondary small" disabled={mute.isPending}
             onClick={() => { if (!muted) stop(); mute.mutate(!muted) }}>
             {muted ? <Volume2 size={17} aria-hidden /> : <VolumeX size={17} aria-hidden />}
@@ -249,7 +253,7 @@ function Active({ detail, update }: { detail: Detail; update: (row: Detail) => v
             aria-expanded={confirm} onClick={() => setConfirm(value => !value)}><PhoneOff size={17} aria-hidden /> End Interview</button>
         </>} />
       {complete.isError && <ErrorBox message={errorText(complete.error)} retry={() => complete.mutate()} />}
-      {confirm && <div className="live-end"><div className="button-row"><p>End this interview and keep your submitted answers?</p>
+      {confirm && <div className="live-end"><div className="button-row"><p>{dirty ? 'End this interview and discard your unsent answer?' : 'End this interview and keep your submitted answers?'}</p>
         <button type="button" className="button secondary" disabled={complete.isPending} onClick={() => setConfirm(false)}>Continue interview</button>
         <button type="button" className="button danger" disabled={complete.isPending || answer.isPending} onClick={() => { stop(); complete.mutate() }}>
           {complete.isPending ? 'Ending…' : 'End and view report'}</button></div></div>}

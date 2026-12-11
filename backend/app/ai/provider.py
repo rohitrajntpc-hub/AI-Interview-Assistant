@@ -1,19 +1,21 @@
 import json
+from collections.abc import Callable
 from functools import lru_cache
-from typing import Callable, Protocol, TypeVar
+from typing import Protocol, TypeVar
 
 import httpx
 from fastapi import HTTPException
 from pydantic import BaseModel, ValidationError
 
 from app.core import settings
+from app.schemas.live import Source
 
 Output = TypeVar("Output", bound=BaseModel)
 Charge = Callable[[int], None]
 
 
 class LLMProvider(Protocol):
-    source: str
+    source: Source
 
     def generate(self, schema: type[Output], instructions: str, payload: dict, *,
                  fallback: Callable[[], dict], max_output: int = 800,
@@ -21,7 +23,7 @@ class LLMProvider(Protocol):
 
 
 class MockProvider:
-    source = "mock"
+    source: Source = "mock"
 
     def generate(self, schema: type[Output], instructions: str, payload: dict, *,
                  fallback: Callable[[], dict], max_output: int = 800,
@@ -30,7 +32,7 @@ class MockProvider:
 
 
 class OpenAIProvider:
-    source = "openai"
+    source: Source = "openai"
 
     def __init__(self, api_key: str, model: str):
         self.api_key = api_key
@@ -52,7 +54,7 @@ class OpenAIProvider:
         # Bound input by UTF-8 bytes and include framing and the configured output cap.
         cost = len(system_message.encode()) + len(user_message.encode()) + max_output + 80
         failure = "The AI provider did not return a valid response. Try again."
-        with httpx.Client(timeout=httpx.Timeout(19.0, connect=5.0)) as client:
+        with httpx.Client(timeout=httpx.Timeout(12.0, connect=4.0)) as client:
             for _ in range(2):
                 if charge:
                     charge(cost)
@@ -79,4 +81,7 @@ class OpenAIProvider:
 def get_provider() -> LLMProvider:
     if settings.ai_mode == "mock":
         return MockProvider()
-    return OpenAIProvider(settings.openai_api_key.get_secret_value(), settings.openai_model)
+    key = settings.openai_api_key
+    if key is None:
+        raise RuntimeError("Configure OPENAI_API_KEY for OpenAI mode")
+    return OpenAIProvider(key.get_secret_value(), settings.openai_model)

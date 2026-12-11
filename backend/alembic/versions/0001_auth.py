@@ -1,6 +1,7 @@
 """Create user identities, profiles and refresh sessions."""
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "0001_auth"
 down_revision = None

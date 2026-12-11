@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, File, UploadFile
 from sqlalchemy import select
 
 from app.ai.provider import LLMProvider, get_provider
-from app.api.auth import CurrentUser, DB
+from app.api.auth import DB, CurrentUser
 from app.core.rate_limit import RateLimiter
 from app.models.resume import Resume
 from app.schemas.resume import ResumeView

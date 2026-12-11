@@ -63,3 +63,26 @@ Reviewed route gates and auth context, Axios error/retry handling, navigation an
 | --- | --- | --- | --- | --- | --- |
 | A13 | Low | frontend/src/App.tsx:6 | The route table imported most page code eagerly. | Pending | Production bundle report |
 | A14 | Low | frontend/src/pages/History.tsx:17 | Search keystrokes started requests without aborting superseded queries. | Pending | Frontend and browser suite |
+
+## Phase 4 — fixes and regression results
+
+| ID | Status | Fix | Verification |
+| --- | --- | --- | --- |
+| A01 | Fixed | Upgrade pip and setuptools inside the D: virtualenv and on new development installs. | Neither package appeared in the rerun; 4 newly published orjson advisories appeared separately. |
+| A02 | Fixed | Return allowlisted validation messages and field paths, without raw input or validator context. | test_validation_errors_do_not_echo_rejected_values passed. |
+| A03 | Fixed | Enforce declared and streamed request-body bounds before the multipart parser, retaining the actual PDF size limit. | Both transport forms returned 413; encrypted PDF rejection passed. |
+| A04 | Fixed | Use typed Axios requests, reject stale generations, and await cookie rotation before revoking the session on logout. | Regression failed before the fix and passed after it. |
+| A05 | Fixed | Preserve a same-origin route and query in router state through sign-in. | Sofia signs in from a protected deep link and returns to that URL. |
+| A06 | Fixed | Stop speech on mute, mode change, completion, and page exit. Cancel recognition and stop camera tracks on exit or unmount. | Voice preview/cancel Vitest and both browser persona flows. |
+| A07 | Fixed | Add a native confirmation dialog for in-app navigation and browser unload protection for unsent answers. | Sofia rejects navigation and retains the draft. |
+| A09 | Remaining (low) | Login stays generic, and new registration requires 12 characters. Immediate sign-in still needs a distinct conflict response if an email is already registered. | Existing auth tests and ownership test. |
+| A10 | Fixed | Adjust import/package discovery and type annotations, preserve Alembic model registration, and use stable speech effect dependencies. | Ruff, mypy, TypeScript, ESLint, and Alembic checks. |
+| A11 | Fixed | Serialize resume association with deletion using the owner lock and index the nullable FK. | Cross-account API regression and isolated PostgreSQL migration round-trip. |
+| A12 | Fixed | Add liveness and readiness with structured 503 responses and request IDs. | Readiness outage regression passed. |
+| A13 | Fixed | Split protected screens into route chunks and retain the independently lazy-loaded trend chart. | Vite main JS reduced from 455.18 kB to 347.17 kB. |
+| A14 | Fixed | Use distinct report/history keys and cancel superseded search HTTP requests. | TypeScript, ESLint and browser navigation. |
+| A15 | High, upstream | orjson 3.13.0 is transitive via the LangGraph SDK and LangSmith. The December audit feed added PYSEC-2026-4403 through 4406 with no fixed version. | pip-audit remains nongreen; the feed and PyPI release listing were checked. |
+
+orjson references: [PyPI](https://pypi.org/project/orjson/) · [PYSEC-2026-4403](https://osv.dev/vulnerability/PYSEC-2026-4403) · [PYSEC-2026-4404](https://osv.dev/vulnerability/PYSEC-2026-4404) · [PYSEC-2026-4405](https://osv.dev/vulnerability/PYSEC-2026-4405) · [PYSEC-2026-4406](https://osv.dev/vulnerability/PYSEC-2026-4406).
+
+The backend targeted suite passed 21 tests with 94.75% service coverage. Vitest passed ten tests, and Playwright demonstrated Alex in the two-case run and Sofia in a focused rerun after the sign-in redirect fix. Before-fix logs remain under data/logs/audit.

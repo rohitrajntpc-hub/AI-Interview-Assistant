@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core import settings
 from app.models.evaluation import FeedbackReport
-from app.schemas.evaluation import ReportDetail, ReportQuestion
+from app.schemas.evaluation import ReportDetail, ReportQuestion, ReportSummary
 from app.schemas.interview import InterviewSummary
 from app.services.evaluation import load_evaluation, report_rows
 from app.services.history import owned_interview
@@ -39,7 +39,7 @@ def detail(db: Session, owner_id: str, interview_id: str) -> ReportDetail:
     ]
     return ReportDetail(**InterviewSummary.model_validate(interview).model_dump(exclude={"source"}), source=report.source,
                         answered_questions=sum(q.answer is not None for q in questions),
-                        summary=report.summary, questions=questions)
+                        summary=ReportSummary.model_validate(report.summary), questions=questions)
 
 
 def score_label(score: float | None) -> str:
@@ -126,7 +126,7 @@ def write_pdf(path: Path, report: ReportDetail):
 
 
 def pdf_file(owner_id: str, report: ReportDetail) -> Path:
-    path = settings.report_dir / owner_id / (report.id + ".pdf")
+    path = settings.reports / owner_id / (report.id + ".pdf")
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.is_file():
         staging = path.with_name(f"{report.id}.{uuid4().hex}.tmp")

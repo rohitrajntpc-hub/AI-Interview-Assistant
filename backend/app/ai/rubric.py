@@ -1,7 +1,12 @@
 import re
 from statistics import fmean
 
-from app.schemas.evaluation import AssessmentInput, BehaviorAssessment, EvaluationFeedback, TechnicalAssessment
+from app.schemas.evaluation import (
+    AssessmentInput,
+    BehaviorAssessment,
+    EvaluationFeedback,
+    TechnicalAssessment,
+)
 
 TECHNICAL = {
     "technical_accuracy": (0.30, "Correctness of claims, reasoning and any implementation details"),

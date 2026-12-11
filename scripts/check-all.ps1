@@ -23,9 +23,10 @@ function Invoke-Audit {
 
 Push-Location (Join-Path $root 'backend')
 try {
+    $env:INTERVIEW_TEST_POSTGRES = '1'
     Invoke-Audit 'pytest' $python @('-m','pytest','-q','--cov=app.services','--cov-report=term-missing','--cov-fail-under=80')
     Invoke-Audit 'ruff' $python @('-m','ruff','check','.')
-    Invoke-Audit 'mypy' $python @('-m','mypy','--cache-dir','D:\dev-cache\mypy','--check-untyped-defs','--ignore-missing-imports','app')
+    Invoke-Audit 'mypy' $python @('-m','mypy','--cache-dir','D:\dev-cache\mypy','--explicit-package-bases','--check-untyped-defs','--ignore-missing-imports','app')
     Invoke-Audit 'alembic' $python @('-m','alembic','check')
     Invoke-Audit 'pip-audit' $python @('-m','pip_audit','--local','--progress-spinner','off','--cache-dir','D:\dev-cache\pip-audit')
 } finally { Pop-Location }

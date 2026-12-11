@@ -49,3 +49,44 @@ def test_cross_account_operations_return_not_found(client):
     assert client.get("/reports/" + id_ + "/pdf", headers=foreign).status_code == 404
     assert client.post("/ai/generate-feedback", headers=foreign, json={"interview_id": id_}).status_code == 404
     assert client.get("/reports", headers=foreign).json() == []
+
+
+def test_probes_distinguish_database_readiness(client):
+    from sqlalchemy.exc import OperationalError
+
+    from app.database import get_db
+    from app.main import app
+
+    class UnavailableDatabase:
+        def execute(self, query):
+            raise OperationalError("SELECT 1", {}, RuntimeError("private database details"))
+
+    original = app.dependency_overrides[get_db]
+    app.dependency_overrides[get_db] = UnavailableDatabase
+    try:
+        assert client.get("/health/live").json() == {"status": "ok"}
+        for endpoint in ("/health", "/health/ready"):
+            result = client.get(endpoint)
+            assert result.status_code == 503
+            assert result.json() == {"detail": "The database is not ready."}
+            assert result.headers["X-Request-ID"]
+    finally:
+        app.dependency_overrides[get_db] = original
+
+
+def test_encrypted_pdf_is_rejected_before_storage(client):
+    from io import BytesIO
+
+    from pypdf import PdfReader, PdfWriter
+
+    owner, *_ = account(client)
+    pdf = PdfWriter()
+    pdf.append_pages_from_reader(PdfReader(BytesIO(sample_pdf(["Skills: Python"]))))
+    pdf.encrypt("test-only-document-password")
+    encrypted = BytesIO()
+    pdf.write(encrypted)
+    headers = token(owner)
+    result = client.post("/resume/upload", headers=headers,
+                         files={"file": ("resume.pdf", encrypted.getvalue(), "application/pdf")})
+    assert result.status_code == 422
+    assert client.get("/resume", headers=headers).json() == []

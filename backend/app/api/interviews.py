@@ -3,12 +3,19 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query
 
-from app.api.auth import CurrentUser, DB
+from app.api.auth import DB, CurrentUser
 from app.core.personas import choose_persona
-from app.schemas.interview import Dashboard, InterviewCreate, InterviewSummary, Role, Status
 from app.models.interview import Interview
+from app.schemas.interview import (
+    Dashboard,
+    InterviewCreate,
+    InterviewSummary,
+    Role,
+    Status,
+)
 from app.schemas.live import InterviewDetail
 from app.services import history, live, resumes
+from app.services.storage import lock_owner
 
 router = APIRouter(tags=["interviews"])
 
@@ -39,6 +46,7 @@ def interview(interview_id: UUID, db: DB, user: CurrentUser) -> InterviewDetail:
 @router.post("/interviews/create", status_code=201)
 def create_interview(payload: InterviewCreate, db: DB, user: CurrentUser) -> InterviewSummary:
     resume_id = str(payload.resume_id) if payload.resume_id else None
+    lock_owner(db, user.id)
     if resume_id:
         resumes.owned_resume(db, user.id, resume_id)
     selected = choose_persona(payload.interviewer_persona_id, user.profile.default_interviewer_persona)

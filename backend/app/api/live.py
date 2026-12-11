@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from app.ai.questions import build_plan, resume_context
-from app.api.auth import CurrentUser, DB
+from app.api.auth import DB, CurrentUser
 from app.api.resumes import Provider
 from app.core import settings
 from app.core.personas import choose_persona

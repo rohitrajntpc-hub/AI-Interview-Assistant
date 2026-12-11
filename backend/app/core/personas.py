@@ -42,6 +42,10 @@ def choose_persona(requested: PersonaPreference | None, preference: PersonaPrefe
     return choice(tuple(PERSONAS)) if selected == "random" else selected
 
 
+def find_persona(value: object) -> Persona:
+    return next((persona for persona in PERSONAS.values() if persona.id == value), PERSONAS[DEFAULT_PERSONA])
+
+
 def introduction(persona: Persona) -> str:
     greetings: dict[Style, str] = {
         "friendly": f"Hi, I’m {persona.name}, your AI interviewer. I’m glad you’re here.",

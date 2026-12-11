@@ -1,6 +1,6 @@
 import hashlib
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import bcrypt
 import jwt
@@ -21,7 +21,7 @@ DUMMY_HASH = bcrypt.hashpw(b"unused-password", bcrypt.gensalt())
 
 
 def now():
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def create_user(db: Session, payload: Register) -> User:

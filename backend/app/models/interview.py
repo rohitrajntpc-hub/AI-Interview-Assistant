@@ -9,7 +9,7 @@ from app.models.live import InterviewSession
 
 class Interview(Base):
     __tablename__ = "interviews"
-    __table_args__ = (Index("ix_interviews_user_created", "user_id", "created_at"),)
+    __table_args__ = (Index("ix_interviews_user_created", "user_id", "created_at"), Index("ix_interviews_resume_id", "resume_id"))
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))

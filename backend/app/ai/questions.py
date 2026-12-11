@@ -3,7 +3,7 @@ import re
 from pydantic import Field, create_model
 
 from app.ai.provider import Charge, LLMProvider
-from app.core.personas import DEFAULT_PERSONA, PERSONAS, STYLE_GUIDANCE, introduction
+from app.core.personas import STYLE_GUIDANCE, find_persona, introduction
 from app.schemas.live import FollowUp, Prompt, QuestionPlan
 
 ROLE_TOPICS = {
@@ -62,7 +62,7 @@ def mock_prompts(profile: dict, kinds: list[str]) -> list[str]:
 
 
 def build_plan(provider: LLMProvider, profile: dict, cap: int, charge: Charge | None = None) -> list[dict]:
-    persona = PERSONAS.get(profile.get("interviewer_persona_id"), PERSONAS[DEFAULT_PERSONA])
+    persona = find_persona(profile.get("interviewer_persona_id"))
     kinds = categories(profile["duration"], cap)
     schema = create_model("RoleQuestionPlan", __base__=QuestionPlan,
                           prompts=(list[Prompt], Field(min_length=len(kinds), max_length=len(kinds))))
@@ -81,7 +81,7 @@ def build_plan(provider: LLMProvider, profile: dict, cap: int, charge: Charge | 
 
 
 def build_follow_up(provider: LLMProvider, profile: dict, previous: dict, charge: Charge) -> dict:
-    persona = PERSONAS.get(profile.get("interviewer_persona_id"), PERSONAS[DEFAULT_PERSONA])
+    persona = find_persona(profile.get("interviewer_persona_id"))
 
     def mock_follow_up():
         words = re.findall(r"[\w+-]+", previous["answer"])

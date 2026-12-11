@@ -1,13 +1,18 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
-from app.api.auth import CurrentUser, DB
+from app.api.auth import DB, CurrentUser
 from app.api.live import ai_limit
 from app.api.resumes import Provider
-from app.schemas.evaluation import AssessmentInput, EvaluationFeedback, FeedbackRequest, ReportDetail
+from app.schemas.evaluation import (
+    AssessmentInput,
+    EvaluationFeedback,
+    FeedbackRequest,
+    ReportDetail,
+)
 from app.schemas.interview import InterviewSummary, Role
 from app.services import evaluation, history, live, reports
 from app.services.storage import lock_owner

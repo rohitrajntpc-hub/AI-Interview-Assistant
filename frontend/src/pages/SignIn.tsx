@@ -1,13 +1,23 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Brand, ErrorBox } from '../components/UI'
 import { useAuth } from '../context/Auth'
 import { errorText, signIn } from '../services/api'
+
+export function returnPath(state: unknown) {
+  if (typeof state !== 'object' || state === null || !('returnTo' in state) || typeof state.returnTo !== 'string') return '/dashboard'
+  const value = state.returnTo
+  if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/dashboard'
+  const resolved = new URL(value, window.location.origin)
+  if (resolved.origin !== window.location.origin || ['/login', '/register'].includes(resolved.pathname)) return '/dashboard'
+  return resolved.pathname + resolved.search + resolved.hash
+}
 
 export function SignIn({ mode }: { mode: 'login' | 'register' }) {
   const register = mode === 'register'
   const { setUser } = useAuth()
   const navigate = useNavigate()
+  const state: unknown = useLocation().state
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -19,7 +29,7 @@ export function SignIn({ mode }: { mode: 'login' | 'register' }) {
       const user = await signIn(mode, { name: register ? String(data.get('name')) : undefined,
         email: String(data.get('email')), password: String(data.get('password')) })
       setUser(user)
-      navigate('/dashboard', { replace: true })
+      navigate(returnPath(state), { replace: true })
     } catch (err) { setError(errorText(err)) }
     finally { setPending(false) }
   }
@@ -31,11 +41,11 @@ export function SignIn({ mode }: { mode: 'login' | 'register' }) {
       <form className="form-stack" onSubmit={submit}>
         {register && <label>Full name<input name="name" required maxLength={100} autoComplete="name" /></label>}
         <label>Email<input name="email" required type="email" autoComplete="email" /></label>
-        <label>Password<input name="password" required type="password" minLength={8} maxLength={72}
+        <label>Password<input name="password" required type="password" minLength={register ? 12 : 8} maxLength={72}
           autoComplete={register ? 'new-password' : 'current-password'} /></label>
         <button className="button primary" disabled={pending}>{pending ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</button>
       </form>
-      <p className="auth-switch">{register ? 'Already registered?' : 'New to InterviewAI?'} <Link to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create an account'}</Link></p>
+      <p className="auth-switch">{register ? 'Already registered?' : 'New to InterviewAI?'} <Link state={state} to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create an account'}</Link></p>
     </section>
   </main>
 }

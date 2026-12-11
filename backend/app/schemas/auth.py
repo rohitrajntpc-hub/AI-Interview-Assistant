@@ -1,26 +1,32 @@
 from typing import Annotated, Literal
-from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator
+
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, StringConstraints
 
 from app.core.personas import PersonaPreference
 
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Language = Literal["en-US", "en-GB", "en-IN", "hi-IN", "es-ES", "fr-FR", "de-DE"]
+Theme = Literal["light", "dark", "system"]
+
+
+def check_bcrypt_length(value: str) -> str:
+    if len(value.encode()) > 72:
+        raise ValueError("Password must fit in 72 UTF-8 bytes")
+    return value
+
+
+Password = Annotated[str, StringConstraints(min_length=8, max_length=72), AfterValidator(check_bcrypt_length)]
+NewPassword = Annotated[str, StringConstraints(min_length=12, max_length=72), AfterValidator(check_bcrypt_length)]
 
 
 class Login(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=8, max_length=72)
-
-    @field_validator("password")
-    @classmethod
-    def bcrypt_length(cls, value: str) -> str:
-        if len(value.encode()) > 72:
-            raise ValueError("Password must fit in 72 UTF-8 bytes")
-        return value
+    password: Password
 
 
 class Register(Login):
     name: DisplayName
+    password: NewPassword
 
 
 class ProfilePatch(BaseModel):
@@ -31,7 +37,7 @@ class ProfilePatch(BaseModel):
     voice_rate: float | None = Field(default=None, ge=0.5, le=2.0, allow_inf_nan=False)
     voice_pitch: float | None = Field(default=None, ge=0.0, le=2.0, allow_inf_nan=False)
     voice_muted: bool | None = None
-    theme: Literal["light", "dark", "system"] | None = None
+    theme: Theme | None = None
 
 
 class Profile(BaseModel):
@@ -40,9 +46,7 @@ class Profile(BaseModel):
     name: str
     voice: str
     language: Language
-    theme: Literal["light", "dark", "system"]
-
-
+    theme: Theme
     default_interviewer_persona: PersonaPreference = "random"
     voice_rate: float = 1
     voice_pitch: float = 1
@@ -55,6 +59,4 @@ class AuthResult(BaseModel):
 
 
 class DeleteAccount(BaseModel):
-    password: str = Field(min_length=8, max_length=72)
-
-    _bcrypt_length = field_validator("password")(Login.bcrypt_length.__func__)
+    password: Password

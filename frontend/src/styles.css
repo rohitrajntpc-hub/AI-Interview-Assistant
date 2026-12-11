@@ -290,3 +290,7 @@ input, select, textarea { border-color: var(--control-line); }
 .avatar-status:empty { display: none; }
 .voice-checkbox { display: flex; align-items: center; gap: 9px; }
 .voice-checkbox input { width: 16px; min-height: 16px; accent-color: var(--accent); }
+
+.draft-dialog { width: min(440px,calc(100vw - 32px)); color: var(--ink); }
+.draft-dialog p { margin: 8px 0 15px; }
+.draft-dialog::backdrop { background: #110d2c99; }

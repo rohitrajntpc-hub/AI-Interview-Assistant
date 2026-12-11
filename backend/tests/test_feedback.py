@@ -3,12 +3,12 @@ from io import BytesIO
 
 import httpx
 from pypdf import PdfReader
+from test_auth import account, token
+from test_live import create, submit
 
 from app.ai.provider import OpenAIProvider
 from app.schemas.evaluation import AssessmentInput
-from app.services import evaluation, reports
-from test_auth import account, token
-from test_live import create, submit
+from app.services import evaluation
 
 
 def test_evaluation_and_report_pdf(client):
@@ -96,6 +96,7 @@ def test_openai_schema_error_retries_once(monkeypatch):
 
 def test_regenerates_pre_evaluation_completed_session(client):
     from sqlalchemy import delete
+
     from app.database import get_db
     from app.main import app
     from app.models.evaluation import Evaluation, FeedbackReport

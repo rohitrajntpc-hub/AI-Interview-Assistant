@@ -1,8 +1,9 @@
-from app.ai.questions import build_plan
-from app.ai.provider import MockProvider
-from app.core.personas import PERSONAS
 from test_auth import account, token
 from test_live import SETUP, submit
+
+from app.ai.provider import MockProvider
+from app.ai.questions import build_plan
+from app.core.personas import PERSONAS
 
 
 def test_validates_and_persists_persona_and_settings(client):

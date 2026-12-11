@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
     app_env: Literal["development", "test", "production"] = "development"
     database_url: str = "postgresql+psycopg://postgres@127.0.0.1:55432/interview"
-    jwt_secret: SecretStr
+    jwt_secret: SecretStr = SecretStr("")
     cors_origins: str = "http://localhost:5173"
     cookie_secure: bool = False
     cookie_path: str = Field(default="/auth", pattern=r"^/[A-Za-z0-9/_-]*$")
@@ -46,6 +46,18 @@ class Settings(BaseSettings):
         self.report_dir = self.report_dir or self.data_dir / "reports"
         self.log_dir = self.log_dir or self.data_dir / "logs"
         return self
+
+    @property
+    def uploads(self) -> Path:
+        return self.upload_dir or self.data_dir / "uploads"
+
+    @property
+    def reports(self) -> Path:
+        return self.report_dir or self.data_dir / "reports"
+
+    @property
+    def logs(self) -> Path:
+        return self.log_dir or self.data_dir / "logs"
 
     @property
     def origins(self) -> list[str]:

@@ -1,6 +1,7 @@
 from fastapi import HTTPException
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql import ColumnElement
 
 from app.core import settings
 from app.models.interview import Interview
@@ -26,7 +27,7 @@ def list_interviews(db: Session, user_id: str, *, role=None, status=None, search
         term = search.strip()
         query = query.where(or_(*(column.icontains(term, autoescape=True)
                                  for column in (Interview.role, Interview.level, Interview.difficulty))))
-    ordering = {
+    ordering: dict[str, ColumnElement] = {
         "newest": Interview.created_at.desc(),
         "oldest": Interview.created_at.asc(),
         "score": Interview.overall.desc().nulls_last(),

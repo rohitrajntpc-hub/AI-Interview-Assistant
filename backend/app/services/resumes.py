@@ -10,12 +10,12 @@ from sqlalchemy.orm import Session
 
 from app.ai.provider import LLMProvider
 from app.core import settings
+from app.core.request_limits import MAX_PDF_BYTES
 from app.models import new_id
 from app.models.resume import Resume
 from app.schemas.resume import ResumeDetails
 from app.services.storage import lock_owner
 
-MAX_PDF_BYTES = 5 * 1024 * 1024
 MAX_PDF_PAGES = 30
 MAX_TEXT = 12000
 HEADINGS = {
@@ -56,7 +56,7 @@ def read_pdf(file, filename: str, mime: str) -> tuple[bytes, str]:
 
 
 def mock_details(text: str) -> dict:
-    fields = {key: [] for key in set(HEADINGS.values())}
+    fields: dict[str, list[str]] = {key: [] for key in set(HEADINGS.values())}
     lines = [line.strip(" •\t-") for line in text.splitlines() if line.strip(" •\t-")]
     first = lines[0] if lines else ""
     name = first if re.fullmatch(r"[^\W\d_]+(?:[ .'-][^\W\d_]+){1,5}", first) and first.casefold() not in HEADINGS else None
@@ -84,7 +84,7 @@ def owned_resume(db: Session, user_id: str, resume_id: str) -> Resume:
 
 
 def file_path(user_id: str, resume_id: str) -> Path:
-    return settings.upload_dir / user_id / (resume_id + ".pdf")
+    return settings.uploads / user_id / (resume_id + ".pdf")
 
 
 def upload(db: Session, user_id: str, file, filename: str, mime: str, provider: LLMProvider) -> Resume:
@@ -94,7 +94,8 @@ def upload(db: Session, user_id: str, file, filename: str, mime: str, provider: 
         "or null for missing fields. Never infer identity, experience, education or skills.",
         {"resume_text": text}, fallback=lambda: mock_details(text), max_output=1200,
     )
-    row = Resume(id=new_id(), user_id=user_id, filename=Path(filename.replace("\\", "/")).name[:220],
+    display_name = "".join(ch for ch in Path(filename.replace("\\", "/")).name if ch.isprintable()).strip()
+    row = Resume(id=new_id(), user_id=user_id, filename=display_name[:220] or "resume.pdf",
                  source=provider.source, details=details.model_dump())
     lock_owner(db, user_id)
     path = file_path(user_id, row.id)

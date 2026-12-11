@@ -34,7 +34,7 @@ class Context(TypedDict):
 
 def profile_analysis(state: InterviewState, runtime: Runtime[Context]):
     context = runtime.context
-    profile = {key: context[key] for key in ("role", "level", "difficulty", "duration", "language")}
+    profile: dict = {key: context[key] for key in ("role", "level", "difficulty", "duration", "language")}
     profile["interviewer_persona_id"] = context["interviewer_persona_id"]
     profile["resume"] = resume_context(context["resume"])
     return {"profile": profile, "phase": "profile_analysis"}

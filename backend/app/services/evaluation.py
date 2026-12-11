@@ -8,7 +8,12 @@ from app.ai.rubric import definition, estimate_confidence, metric_scores, weight
 from app.models.evaluation import Evaluation, FeedbackReport
 from app.models.interview import Interview
 from app.models.live import InterviewAnswer, InterviewQuestion
-from app.schemas.evaluation import AssessmentInput, EvaluationFeedback, OverallMetrics, ReportSummary
+from app.schemas.evaluation import (
+    AssessmentInput,
+    EvaluationFeedback,
+    OverallMetrics,
+    ReportSummary,
+)
 
 
 def mock_assessment(rubric: str) -> dict:
@@ -61,8 +66,8 @@ def save_evaluation(db: Session, answer_id: str, feedback: EvaluationFeedback):
 
 
 def load_evaluation(row: Evaluation) -> EvaluationFeedback:
-    return EvaluationFeedback(source=row.source, rubric=row.rubric, overall=row.overall,
-                              confidence=row.confidence, assessment=row.assessment)
+    return EvaluationFeedback.model_validate({"source": row.source, "rubric": row.rubric, "overall": row.overall,
+                              "confidence": row.confidence, "assessment": row.assessment})
 
 
 def report_rows(db: Session, interview_id: str):
@@ -75,7 +80,7 @@ def report_rows(db: Session, interview_id: str):
 
 
 def collect_feedback(items: list[EvaluationFeedback], field: str) -> list[str]:
-    unique = {}
+    unique: dict[str, str] = {}
     for item in items:
         for value in getattr(item.assessment, field):
             unique.setdefault(value.casefold(), value)

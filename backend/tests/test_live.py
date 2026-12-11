@@ -1,10 +1,11 @@
 from datetime import timedelta
 
+from test_auth import account, token
+
 from app.database import get_db
 from app.main import app
 from app.models.live import InterviewSession
 from app.services.auth import now
-from test_auth import account, token
 
 SETUP = {"role": "Backend", "level": "Mid", "difficulty": "Hard", "duration": 10}
 
@@ -91,6 +92,7 @@ def test_timer_and_question_cap(client, monkeypatch):
 
 def test_provider_failure_preserves_ready_state_and_budget(client, monkeypatch):
     from fastapi import HTTPException
+
     from app.ai.provider import MockProvider, get_provider
     from app.core import settings
 

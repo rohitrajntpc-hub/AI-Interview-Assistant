@@ -1,9 +1,8 @@
-from alembic import context
 from sqlalchemy import create_engine, pool
 
+from alembic import context
 from app.core import settings
-from app.models import Base
-from app.models import evaluation, interview, live, resume
+from app.models import Base, evaluation, interview, live, resume  # noqa: F401 - register all tables for autogenerate
 
 
 def run():

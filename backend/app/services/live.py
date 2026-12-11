@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
@@ -22,7 +22,7 @@ from app.services.history import owned_interview
 
 def utc(value: datetime | None) -> datetime | None:
     if value is not None and value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
+        return value.replace(tzinfo=UTC)
     return value
 
 
@@ -33,8 +33,8 @@ def current_question(db: Session, row: InterviewSession) -> InterviewQuestion | 
 
 def view(db: Session, interview: Interview) -> InterviewDetail:
     row = db.get(InterviewSession, interview.id)
-    active = row is not None and interview.status == "active"
-    question = current_question(db, row) if active else None
+    active = interview.status == "active"
+    question = current_question(db, row) if row is not None and active else None
     started = utc(row.started_at) if row else None
     count = db.scalar(select(func.count(InterviewAnswer.id)).join(InterviewQuestion).where(
         InterviewQuestion.interview_id == interview.id))
@@ -43,7 +43,7 @@ def view(db: Session, interview: Interview) -> InterviewDetail:
         source=row.source if row else settings.ai_mode, phase=row.phase if row else "profile_analysis",
         current_question=QuestionView.model_validate(question) if question else None,
         planned_questions=(row.asked + len(row.pending)) if row else 0,
-        answered_questions=count, started_at=started,
+        answered_questions=count or 0, started_at=started,
         ends_at=started + timedelta(minutes=interview.duration) if started else None,
     )
 
@@ -134,7 +134,10 @@ def answer(db: Session, user: User, interview_id: str, payload: AnswerInput, pro
         return view(db, interview)
     if interview.status != "active" or row is None:
         raise HTTPException(409, "Start an active interview before answering.")
-    if now() >= utc(row.started_at) + timedelta(minutes=interview.duration):
+    started = utc(row.started_at)
+    if started is None:
+        raise HTTPException(409, "This interview has no start time. End it and start another session.")
+    if now() >= started + timedelta(minutes=interview.duration):
         raise HTTPException(409, "Time is up. End the interview to keep completed answers.")
     question = current_question(db, row)
     if not question or question.id != submitted_id:
@@ -168,7 +171,7 @@ def restore_missing_evaluations(db: Session, user: User, interview: Interview, r
 def complete(db: Session, user: User, interview_id: str, provider: LLMProvider) -> InterviewDetail:
     interview = owned_interview(db, user.id, interview_id, lock=True)
     finished = interview.status == "completed"
-    if finished and db.get(FeedbackReport, interview.id):
+    if finished and db.get(FeedbackReport, interview.id) is not None:
         return view(db, interview)
     row = db.get(InterviewSession, interview.id)
     if interview.status not in ("active", "completed") or row is None:

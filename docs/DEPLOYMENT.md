@@ -1,12 +1,20 @@
 # Deployment
 
-Deploy the React build to Vercel and the FastAPI service and PostgreSQL to Railway or Render. Use a single API replica with a persistent volume for private files and the in-process rate limiter. Run the Windows setup locally before connecting the repository to hosting providers.
+Deploy the React build to Vercel and the FastAPI service and PostgreSQL using Fly.io with Neon, Railway, or Render. Use a single API replica with a persistent volume for private files and the in-process rate limiter. Run the Windows setup locally before connecting the repository to hosting providers.
 
 ## 1. FastAPI and PostgreSQL
 
 For **Railway**, create a PostgreSQL service, then connect this repository as a second service with Root Directory `/backend`. The Dockerfile is detected from that root. Add a volume mounted at `/srv/data` and use the private database service's `DATABASE_URL` as a service-variable reference. Enable a public API domain and configure the HTTP health check path as `/health`. [Railway PostgreSQL](https://docs.railway.com/databases/postgresql) · [Volumes](https://docs.railway.com/volumes) · [Health checks](https://docs.railway.com/deployments/healthchecks).
 
 For **Render**, create a Render PostgreSQL database, then add a Docker Web Service from the repository. Set Root Directory to `backend` and let Render use the Dockerfile in that directory. Set `DATABASE_URL` to the internal PostgreSQL URL. Attach a persistent disk to the API service at `/srv/data` and set Health Check Path to `/health`. [Render Docker services](https://render.com/docs/docker) · [Persistent disks](https://render.com/docs/disks) · [Health checks](https://render.com/docs/health-checks).
+
+### Fly.io with Neon
+
+Use working directory backend and its fly.toml. Add the direct Neon connection as DATABASE_URL and generate a new JWT_SECRET in Fly Secrets. Set APP_ENV=production, COOKIE_SECURE=true, COOKIE_SAMESITE=lax, COOKIE_PATH=/api/auth, and CORS_ORIGINS to the exact Vercel frontend origin. Use AI_MODE=mock for the demo.
+
+The checked-in PORT and Fly internal_port both use 8000. Remove any stale PORT override from Fly secrets. Fly checks /health/ready before routing to a Machine. If /health/live responds and /health/ready fails, check the database connection. If both fail after deploy, open Fly **Logs & Errors** and find the first startup or migration error. [Fly HTTP checks](https://docs.fly.io/reference/configuration#http_servicechecks)
+
+Fly Machine root storage is temporary. Attach a volume at /srv/data if uploaded resumes and cached PDFs must survive redeployments.
 
 The Docker start command applies Alembic migrations before booting Uvicorn on the platform's assigned `PORT`. Add backend environment settings in the host's secret manager.
 

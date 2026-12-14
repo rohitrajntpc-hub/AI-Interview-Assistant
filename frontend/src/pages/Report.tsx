@@ -7,6 +7,7 @@ import { api, errorText } from '../services/api'
 import { formatDate, type Interview } from '../services/interviews'
 
 type Metric = 'technical' | 'communication' | 'problem_solving' | 'confidence'
+type PreviousAttempt = { id: string; completed_at: string; overall: number; metrics: Record<Metric, number | null> }
 type Assessment = {
   scores: Record<string, number>; correct_answer_summary: string; missing_concepts: string[]
   strengths: string[]; weaknesses: string[]; suggestions: string[]
@@ -14,6 +15,7 @@ type Assessment = {
 type Evaluation = { source: 'mock' | 'openai'; rubric: string; overall: number; confidence: number; assessment: Assessment }
 export type ReportData = Interview & {
   source: 'mock' | 'openai'; answered_questions: number; closing_message: string
+  previous_attempt?: PreviousAttempt | null
   summary: { metrics: Record<Metric, number | null>; strengths: string[]; weaknesses: string[]; learning_topics: string[]; next_steps: string[] }
   questions: { position: number; category: string; prompt: string; answer: string | null; evaluation: Evaluation | null }[]
 }
@@ -26,6 +28,34 @@ const rings: { key: Metric; name: string; color: string }[] = [
 
 function FeedbackList({ items, empty }: { items: string[]; empty: string }) {
   return items.length ? <ul className="feedback-list">{items.map(item => <li key={item}>{item}</li>)}</ul> : <p>{empty}</p>
+}
+
+const pointFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 1, minimumFractionDigits: 1, signDisplay: 'exceptZero' })
+
+function AttemptComparison({ report, previous }: { report: ReportData; previous: PreviousAttempt }) {
+  const rows = [
+    { name: 'Overall', current: report.overall, prior: previous.overall },
+    ...rings.filter(ring => ring.key !== 'confidence').map(ring => ({
+      name: ring.name, current: report.summary.metrics[ring.key], prior: previous.metrics[ring.key],
+    })),
+  ]
+
+  return <section className="card attempt-comparison" aria-labelledby="attempt-comparison-heading">
+    <div className="section-head"><h2 id="attempt-comparison-heading">Compare with last attempt</h2></div>
+    <p>
+      Same role, level, difficulty, duration, and evaluation mode.{' '}
+      <Link to={'/reports/' + previous.id}>View the report from {formatDate(previous.completed_at)}</Link>.
+    </p>
+    <table>
+      <thead><tr><th scope="col">Score</th><th scope="col">Previous</th><th scope="col">Current</th><th scope="col">Change</th></tr></thead>
+      <tbody>{rows.map(({ name, prior, current }) => {
+        if (prior === null || current === null) return null
+        const change = Number(current.toFixed(1)) - Number(prior.toFixed(1))
+        return <tr key={name}><th scope="row">{name}</th><td>{prior.toFixed(1)}</td><td>{current.toFixed(1)}</td>
+          <td>{pointFormat.format(change)}</td></tr>
+      })}</tbody>
+    </table>
+  </section>
 }
 
 function QuestionDetails({ question }: { question: ReportData['questions'][number] }) {
@@ -135,6 +165,7 @@ export function ReportContent({ report, downloadAction, nextAction, title = 'Int
         })}
       </div>
     </section>
+    {report.previous_attempt && <AttemptComparison report={report} previous={report.previous_attempt} />}
     <div className="feedback-grid">
       <section className="card"><div className="section-head"><h2><TrendingUp size={21} aria-hidden /> Strengths</h2></div>
         <FeedbackList items={summary.strengths} empty="No strengths were recorded." /></section>

@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -89,7 +90,15 @@ class ReportQuestion(BaseModel):
     evaluation: EvaluationFeedback | None
 
 
+class PreviousAttempt(BaseModel):
+    id: str
+    completed_at: datetime
+    overall: Score
+    metrics: OverallMetrics
+
+
 class ReportDetail(InterviewSummary):
+    previous_attempt: PreviousAttempt | None = None
     source: Source
     answered_questions: int
     closing_message: str

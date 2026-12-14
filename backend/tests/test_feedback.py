@@ -154,3 +154,56 @@ def test_provider_keeps_untrusted_data_out_of_instructions_and_errors(monkeypatc
         assert system["role"] == "system" and "untrusted data" in system["content"]
         assert answer_marker not in system["content"] and resume_marker not in system["content"]
         assert user["role"] == "user" and json.loads(user["content"]) == payload
+
+
+def test_report_compares_only_with_latest_earlier_scored_matching_attempt(client):
+    from datetime import UTC, datetime, timedelta
+
+    from app.database import get_db
+    from app.main import app
+    from app.models.evaluation import FeedbackReport
+    from app.models.interview import Interview
+
+    owner, *_ = account(client)
+    outsider, *_ = account(client, "Outsider")
+    owner_headers = token(owner)
+    owner_id = owner.json()["user"]["id"]
+    outsider_id = outsider.json()["user"]["id"]
+    generator = app.dependency_overrides[get_db]()
+    database = next(generator)
+    timestamp = datetime(2026, 12, 10, tzinfo=UTC)
+
+    def add(days, *, score=7.0, source="mock", metrics=None, **changes):
+        data = {"user_id": owner_id, "role": "Python", "level": "Entry", "difficulty": "Easy",
+                "duration": 10, "status": "completed"}
+        interview = Interview(**{**data, **changes}, overall=score, completed_at=timestamp + timedelta(days=days))
+        database.add(interview)
+        database.flush()
+        database.add(FeedbackReport(interview_id=interview.id, source=source, summary={
+            "metrics": metrics or {}, "strengths": [], "weaknesses": [], "learning_topics": [], "next_steps": [],
+        }))
+        return interview.id
+
+    try:
+        oldest = add(0, score=5)
+        matching = add(1, score=6.1, metrics={"technical": 5.5})
+        add(2, level="Mid")
+        add(3, role="Java")
+        add(4, difficulty="Hard")
+        add(5, duration=20)
+        add(6, source="openai")
+        add(7, user_id=outsider_id)
+        add(8, score=None)
+        reviewed = add(9, score=7.2)
+        add(10, score=9)
+        database.commit()
+    finally:
+        generator.close()
+
+    response = client.get("/reports/" + reviewed, headers=owner_headers)
+    assert response.status_code == 200
+    previous = response.json()["previous_attempt"]
+    assert previous["id"] == matching
+    assert previous["overall"] == 6.1 and previous["metrics"]["technical"] == 5.5
+    assert client.get("/reports/" + oldest, headers=owner_headers).json()["previous_attempt"] is None
+    assert client.get("/reports/" + reviewed, headers=token(outsider)).status_code == 404

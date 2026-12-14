@@ -126,6 +126,8 @@ Database foreign keys cascade user, interview, question, and answer deletion thr
 
 The frontend holds 15-minute access JWTs in memory and renews them using a rotating httpOnly refresh cookie. The backend logs request IDs, routes, timings, and statuses.
 
+Completed reports compare scores with the latest earlier scored attempt for the same role, level, difficulty, duration, and evaluation mode. Available comparisons include overall, technical, communication, and problem-solving scores.
+
 The technical and behavioral rubrics and weights are defined in `backend/app/ai/rubric.py`. Overall is the mean of the weighted per-answer scores. Technical averages accuracy and conceptual understanding for technical questions, and the confidence ring is explicitly estimated using completeness, filler rate, and captured pauses for voice answers. Dashboard score aggregates use the current evaluation mode.
 
 ## Verification

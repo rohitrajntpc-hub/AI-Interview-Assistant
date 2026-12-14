@@ -8,13 +8,22 @@ from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import settings
 from app.core.personas import closing, find_persona
 from app.models.evaluation import FeedbackReport
-from app.schemas.evaluation import ReportDetail, ReportQuestion, ReportSummary
+from app.models.interview import Interview
+from app.schemas.evaluation import (
+    OverallMetrics,
+    PreviousAttempt,
+    ReportDetail,
+    ReportQuestion,
+    ReportSummary,
+)
 from app.schemas.interview import InterviewSummary
+from app.schemas.live import Source
 from app.services.evaluation import load_evaluation, report_rows
 from app.services.history import owned_interview
 
@@ -26,6 +35,33 @@ METRIC_LABELS = {
     "technical": "Technical", "communication": "Communication",
     "problem_solving": "Problem solving", "confidence": "Confidence (estimated)",
 }
+
+
+def previous_attempt(db: Session, interview: Interview, source: Source) -> PreviousAttempt | None:
+    if interview.overall is None or interview.completed_at is None:
+        return None
+    row = db.execute(
+        select(Interview.id, Interview.completed_at, Interview.overall, FeedbackReport.summary)
+        .join(FeedbackReport, FeedbackReport.interview_id == Interview.id)
+        .where(
+            Interview.user_id == interview.user_id,
+            Interview.status == "completed",
+            Interview.role == interview.role,
+            Interview.level == interview.level,
+            Interview.difficulty == interview.difficulty,
+            Interview.duration == interview.duration,
+            Interview.overall.is_not(None),
+            Interview.completed_at < interview.completed_at,
+            FeedbackReport.source == source,
+        )
+        .order_by(Interview.completed_at.desc(), Interview.id.desc())
+        .limit(1)
+    ).one_or_none()
+    if row is None:
+        return None
+    attempt_id, completed_at, overall, summary = row
+    return PreviousAttempt(id=attempt_id, completed_at=completed_at, overall=overall,
+                           metrics=OverallMetrics.model_validate(summary.get("metrics", {})))
 
 
 def detail(db: Session, owner_id: str, interview_id: str) -> ReportDetail:
@@ -41,7 +77,8 @@ def detail(db: Session, owner_id: str, interview_id: str) -> ReportDetail:
     return ReportDetail(**InterviewSummary.model_validate(interview).model_dump(exclude={"source"}), source=report.source,
                         answered_questions=sum(q.answer is not None for q in questions),
                         closing_message=closing(find_persona(interview.interviewer_persona_id)),
-                        summary=ReportSummary.model_validate(report.summary), questions=questions)
+                        summary=ReportSummary.model_validate(report.summary), questions=questions,
+                        previous_attempt=previous_attempt(db, interview, report.source))
 
 
 def score_label(score: float | None) -> str:

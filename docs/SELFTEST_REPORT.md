@@ -99,3 +99,11 @@ The full Windows self-test ran against the local PostgreSQL cluster with Demo mo
 | placement-verified | All 12 checks passed. 33 pytest tests at 94.66% service coverage, 15 Vitest tests, 5 Playwright tests, and zero axe violations in the checked states. |
 
 The public sample uses a report generated from fictional answers with the mock provider and an isolated test database. Playwright confirmed that it renders with API calls blocked and checks it at 360, 768 and 1280 px.
+
+## Attempt comparison and Fly readiness
+
+The placement-progress run passed the browser flows and flagged an import layout in Ruff. After formatting the import and adding a deploy-config regression check, placement-progress-verified passed all 12 checks with 35 pytest tests, 94.75% service coverage, 16 Vitest tests, and 5 Playwright tests.
+
+The API test verifies that a report compares against the latest earlier scored attempt with matching settings and source. Unrelated accounts, newer interviews, and unscored attempts are excluded. The comparison panel was also captured with fictional API data at 360, 768, and 1280 px, with zero axe violations and no horizontal overflow. Captures are under data/logs/selftest/placement-progress-verified/comparison-captures.
+
+The deploy check verifies the Docker port, Fly port and readiness endpoint, and Vercel rewrite order. The public Fly liveness endpoint timed out before these config changes were deployed. Live hosting and OpenAI remain unverified in this run.

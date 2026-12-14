@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore", hide_input_in_errors=True)
     app_env: Literal["development", "test", "production"] = "development"
     database_url: str = "postgresql+psycopg://postgres@127.0.0.1:55432/interview"
     jwt_secret: SecretStr = SecretStr("")
@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4o-mini"
     max_questions: int = Field(default=12, ge=2, le=24)
     max_ai_tokens: int = Field(default=90000, ge=3000, le=150000)
+
+    @field_validator("app_env", "ai_mode", "cookie_path", "cookie_samesite", "database_url", mode="before")
+    @classmethod
+    def strip_deployment_whitespace(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
 
     @field_validator("database_url")
     @classmethod

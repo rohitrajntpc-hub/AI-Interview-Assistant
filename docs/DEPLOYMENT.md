@@ -53,3 +53,14 @@ For a `vercel.app` frontend and an API at a different site, serve the API throug
 ## 3. Verify the deployed flow
 
 Check `/health` on the public API, then register through the frontend and refresh a protected route to verify cookie exchange. Upload a small text PDF, complete an interview, and re-download its report after an API restart to verify persistence. Test in demo mode before enabling real OpenAI calls. Back up both PostgreSQL and the private file volume.
+
+### Verify through Vercel
+
+Once Fly returns 200 from /health/ready, run the hosted smoke check using the exact Vercel frontend origin. Use a Demo mode backend.
+
+~~~powershell
+Set-Location D:\AI-Interview-Assistant\backend
+.\.venv\Scripts\python.exe -m checks.hosted_smoke https://YOUR-VERCEL-DOMAIN
+~~~
+
+The check uses the public /api rewrite. It verifies session refresh, a submitted interview answer, the report and its PDF, then deletes its disposable account.

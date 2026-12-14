@@ -4,6 +4,10 @@ A role-based interview practice app with private PDF resumes, resumable intervie
 
 ## See the project in five minutes
 
+[Watch the 65-second demo (MP4)](docs/media/interviewai-demo.mp4?raw=true) showing an interview answer, its follow-up, a previous-attempt comparison, and PDF download.
+
+[Scoring evidence and reproducible checks](docs/SCORING.md)
+
 - Open [the local sample report](http://localhost:5173/demo) after starting the frontend to explore a completed Python interview. The sample uses fictional answers and is marked **Demo mode**. It works without an account or API connection.
 - Run the full flow locally to show role and persona selection, a resumed interview, rubric-based feedback, and PDF export. [Five-minute walkthrough](docs/DEMO.md)
 - Review the [verification workflow](.github/workflows/verify.yml) and [recorded test evidence](docs/SELFTEST_REPORT.md).

@@ -16,3 +16,4 @@ uploads/
 *.log
 *.tsbuildinfo
 .ruff_cache/
+.neon

@@ -12,11 +12,11 @@ from pydantic import (
 )
 
 from app.ai.conversation import ReplyKind
+from app.core import Source as Source
 from app.schemas.interview import InterviewSummary
 
 Category = Literal["intro", "technical", "dsa", "project", "behavioral", "situational", "hr"]
 Prompt = Annotated[str, StringConstraints(strip_whitespace=True, min_length=12, max_length=650)]
-Source = Literal["mock", "openai"]
 
 
 class QuestionPlan(BaseModel):

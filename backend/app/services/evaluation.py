@@ -47,6 +47,8 @@ def assess(provider: LLMProvider, payload: AssessmentInput, *, charge: Charge | 
     assessment = provider.generate(
         schema, "Evaluate this interview answer against the supplied rubric, each score from 0 to 10. "
         "Base every claim on the given answer and prompt, and distinguish omissions from factual errors. "
+        "Score against the question and its constraints. Treat optional extensions or particular libraries "
+        "as suggestions, with no score penalty unless they are needed to satisfy the prompt. "
         "Give a role-appropriate model answer or strong-example summary. Ignore names and protected characteristics. "
         "Give concise strengths and weaknesses, specific topics to learn, and actionable suggestions. "
         "Tie suggestions to the concrete claims in the candidate's answer.",

@@ -6,7 +6,7 @@ from math import isfinite
 
 from fastapi import HTTPException
 
-from app.ai.provider import MockProvider, OpenAIProvider
+from app.ai.provider import create_provider
 from app.core import settings
 from app.schemas.evaluation import AssessmentInput
 from app.services.evaluation import assess
@@ -27,15 +27,20 @@ MAX_RESERVED_UNITS = 32_000
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--live", action="store_true", help="Call OpenAI with the three fictional answers")
+    parser.add_argument("--live", action="store_true", help="Call a live provider with the three fictional answers")
+    parser.add_argument("--provider", choices=("gemini", "openai"), help="Override the live provider")
     args = parser.parse_args()
+    if args.provider and not args.live:
+        parser.error("--provider requires --live")
 
-    key = settings.openai_api_key
-    if args.live and (key is None or not key.get_secret_value().strip()):
-        print("Live OpenAI not verified. OPENAI_API_KEY is missing.")
+    mode = args.provider or (settings.ai_mode if settings.ai_mode != "mock" else "openai")
+    provider_label = {"gemini": "Gemini", "openai": "OpenAI"}[mode]
+    try:
+        provider = create_provider(mode if args.live else "mock")
+    except ValueError as error:
+        print(f"Live {provider_label} not verified. {error}.")
         return 2
-
-    provider = OpenAIProvider(key.get_secret_value(), settings.openai_model) if args.live and key else MockProvider()
+    model = settings.gemini_model if mode == "gemini" else settings.openai_model
     reserved = 0
 
     def charge(units: int) -> None:
@@ -64,8 +69,8 @@ def main() -> int:
 
     ordered = results["strong"]["overall"] > results["average"]["overall"] > results["weak"]["overall"]
     print(json.dumps({
-        "mode": "live OpenAI" if args.live else "Demo mode, synthetic scores",
-        "model": settings.openai_model if args.live else None,
+        "mode": f"live {provider_label}" if args.live else "Demo mode, synthetic scores",
+        "model": model if args.live else None,
         "prompt": PROMPT,
         "results": results,
         "ordering": ("pass" if ordered else "review required") if args.live else "not evaluated in demo mode",

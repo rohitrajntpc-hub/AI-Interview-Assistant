@@ -8,7 +8,7 @@ from pypdf import PdfReader
 from test_auth import account, token
 from test_live import create, submit
 
-from app.ai.provider import OpenAIProvider
+from app.ai.provider import GeminiProvider, OpenAIProvider, get_provider
 from app.schemas.evaluation import AssessmentInput
 from app.services import evaluation
 
@@ -94,6 +94,43 @@ def test_openai_schema_error_retries_once(monkeypatch):
     result = evaluation.assess(OpenAIProvider("test-only", "test-model"), payload, charge=charges.append)
     assert len(calls) == len(charges) == 2
     assert result.source == "openai" and result.assessment.scores.technical_accuracy == 7
+
+
+def test_gemini_evaluation_route_retries_truncated_output(client, monkeypatch):
+    from app.main import app
+
+    calls = []
+
+    def respond(request):
+        calls.append(request)
+        if len(calls) == 1:
+            return httpx.Response(200, json={"candidates": [{"finishReason": "MAX_TOKENS"}]})
+        answer = json.dumps(evaluation.mock_assessment("technical"))
+        parts = [{"thought": True, "text": "omit this"}, {"text": answer[:20]}, {"text": answer[20:]}]
+        return httpx.Response(200, json={
+            "candidates": [{"finishReason": "STOP", "content": {"parts": parts}}],
+        })
+
+    owner, *_ = account(client)
+    original = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **options: original(transport=httpx.MockTransport(respond), **options))
+    app.dependency_overrides[get_provider] = lambda: GeminiProvider("test-only", "gemini-3.1-flash-lite")
+    payload = {"prompt": "Explain your approach to verifying correctness.", "category": "technical",
+               "answer": "Use invariants."}
+    result = client.post("/ai/evaluate-answer", headers=token(owner), json=payload)
+    assert result.status_code == 200 and result.json()["source"] == "gemini"
+    assert len(calls) == 2
+    for request in calls:
+        assert request.headers["x-goog-api-key"] == "test-only"
+        assert request.url.host == "generativelanguage.googleapis.com" and not request.url.query
+        body = json.loads(request.content)
+        instructions = body["systemInstruction"]["parts"][0]["text"]
+        assert "untrusted data" in instructions and payload["answer"] not in instructions
+        assert json.loads(body["contents"][0]["parts"][0]["text"])["answer"] == payload["answer"]
+        config = body["generationConfig"]
+        assert config["responseMimeType"] == "application/json"
+        assert config["maxOutputTokens"] == 1100
+        assert "scores" in config["responseJsonSchema"]["properties"]
 
 
 def test_regenerates_pre_evaluation_completed_session(client):

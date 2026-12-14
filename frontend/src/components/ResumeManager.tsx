@@ -1,3 +1,4 @@
+import type { EvaluationSource } from '../services/interviews'
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileUp, Trash2 } from 'lucide-react'
@@ -5,7 +6,7 @@ import { DemoBadge, ErrorBox, Loading } from './UI'
 import { api, errorText } from '../services/api'
 
 export type Resume = {
-  id: string; filename: string; source: 'mock' | 'openai'; created_at: string
+  id: string; filename: string; source: EvaluationSource; created_at: string
   details: { name: string | null; skills: string[]; projects: string[]; experience: string[]; education: string[]; languages: string[] }
 }
 

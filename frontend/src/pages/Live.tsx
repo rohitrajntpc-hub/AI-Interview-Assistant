@@ -14,11 +14,11 @@ import { useInterviewerVoice } from '../hooks/useInterviewerVoice'
 import { defaultPersona, personas } from '../services/personas'
 import { defaultVoice } from '../services/voice'
 import { api, errorText, type Profile } from '../services/api'
-import type { Interview } from '../services/interviews'
+import type { EvaluationSource, Interview } from '../services/interviews'
 
 type Question = { id: string; position: number; category: string; prompt: string; is_follow_up: boolean }
 export type Detail = Interview & {
-  source: 'mock' | 'openai'; phase: string; current_question: Question | null
+  source: EvaluationSource; phase: string; current_question: Question | null
   conversation: ConversationTurn[]; paused_at: string | null
   started_at: string | null; ends_at: string | null; planned_questions: number; answered_questions: number
 }

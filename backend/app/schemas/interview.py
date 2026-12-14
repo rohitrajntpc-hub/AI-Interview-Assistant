@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from app.core import Source
 from app.core.personas import DEFAULT_PERSONA, PersonaId, PersonaPreference
 
 Role = Literal["Python", "Java", "C++", "Full Stack", "Frontend", "Backend", "Data Analyst",
@@ -24,7 +25,7 @@ class InterviewSummary(BaseModel):
     resume_id: str | None = None
     interviewer_persona_id: PersonaId = DEFAULT_PERSONA
     overall: float | None = None
-    source: Literal["mock", "openai"] | None = None
+    source: Source | None = None
     created_at: datetime
     completed_at: datetime | None = None
 
@@ -36,7 +37,7 @@ class InterviewSummary(BaseModel):
 
 
 class Dashboard(BaseModel):
-    source: Literal["mock", "openai"]
+    source: Source
     total: int
     completed: int
     active: int

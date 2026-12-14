@@ -4,6 +4,8 @@ from typing import Literal
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+Source = Literal["mock", "openai", "gemini"]
+
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -20,9 +22,11 @@ class Settings(BaseSettings):
     upload_dir: Path | None = None
     report_dir: Path | None = None
     log_dir: Path | None = None
-    ai_mode: Literal["mock", "openai"] = "mock"
+    ai_mode: Source = "mock"
     openai_api_key: SecretStr | None = None
     openai_model: str = "gpt-4o-mini"
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = Field(default="gemini-3.1-flash-lite", pattern=r"^gemini-[a-z0-9.-]+$")
     max_questions: int = Field(default=12, ge=2, le=24)
     max_ai_tokens: int = Field(default=90000, ge=3000, le=150000)
 
@@ -45,8 +49,10 @@ class Settings(BaseSettings):
             raise ValueError("JWT_SECRET must be at least 32 bytes of private random text")
         if (self.app_env == "production" or self.cookie_samesite == "none") and not self.cookie_secure:
             raise ValueError("Set COOKIE_SECURE=true for production or SameSite=None")
-        if self.ai_mode == "openai" and not (self.openai_api_key and self.openai_api_key.get_secret_value()):
+        if self.ai_mode == "openai" and not (self.openai_api_key and self.openai_api_key.get_secret_value().strip()):
             raise ValueError("OPENAI_API_KEY is required in OpenAI mode")
+        if self.ai_mode == "gemini" and not (self.gemini_api_key and self.gemini_api_key.get_secret_value().strip()):
+            raise ValueError("GEMINI_API_KEY is required in Gemini mode")
         self.upload_dir = self.upload_dir or self.data_dir / "uploads"
         self.report_dir = self.report_dir or self.data_dir / "reports"
         self.log_dir = self.log_dir or self.data_dir / "logs"

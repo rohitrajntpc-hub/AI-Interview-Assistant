@@ -4,6 +4,8 @@ export const roles = ['Python', 'Java', 'C++', 'Full Stack', 'Frontend', 'Backen
 export const levels = ['Entry', 'Mid', 'Senior'] as const
 export const difficulties = ['Easy', 'Medium', 'Hard'] as const
 
+export type EvaluationSource = "mock" | "openai" | "gemini"
+
 export type Interview = {
   id: string
   role: typeof roles[number]
@@ -14,13 +16,13 @@ export type Interview = {
   resume_id: string | null
   interviewer_persona_id: PersonaId
   overall: number | null
-  source: "mock" | "openai" | null
+  source: EvaluationSource | null
   created_at: string
   completed_at: string | null
 }
 
 export type DashboardData = {
-  source: "mock" | "openai"
+  source: EvaluationSource
   total: number
   completed: number
   active: number

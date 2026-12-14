@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { DemoBadge, ErrorBox, Loading } from '../components/UI'
 import { api, errorText } from '../services/api'
-import { formatDate, type Interview } from '../services/interviews'
+import { formatDate, type EvaluationSource, type Interview } from '../services/interviews'
 
 type Metric = 'technical' | 'communication' | 'problem_solving' | 'confidence'
 type PreviousAttempt = { id: string; completed_at: string; overall: number; metrics: Record<Metric, number | null> }
@@ -12,9 +12,9 @@ type Assessment = {
   scores: Record<string, number>; correct_answer_summary: string; missing_concepts: string[]
   strengths: string[]; weaknesses: string[]; suggestions: string[]
 }
-type Evaluation = { source: 'mock' | 'openai'; rubric: string; overall: number; confidence: number; assessment: Assessment }
+type Evaluation = { source: EvaluationSource; rubric: string; overall: number; confidence: number; assessment: Assessment }
 export type ReportData = Interview & {
-  source: 'mock' | 'openai'; answered_questions: number; closing_message: string
+  source: EvaluationSource; answered_questions: number; closing_message: string
   previous_attempt?: PreviousAttempt | null
   summary: { metrics: Record<Metric, number | null>; strengths: string[]; weaknesses: string[]; learning_topics: string[]; next_steps: string[] }
   questions: { position: number; category: string; prompt: string; answer: string | null; evaluation: Evaluation | null }[]

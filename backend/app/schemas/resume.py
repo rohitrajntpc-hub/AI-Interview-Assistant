@@ -1,7 +1,9 @@
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from app.core import Source
 
 Item = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=280)]
 
@@ -21,5 +23,5 @@ class ResumeView(BaseModel):
     id: str
     filename: str
     created_at: datetime
-    source: Literal["mock", "openai"]
+    source: Source
     details: ResumeDetails

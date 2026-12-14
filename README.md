@@ -6,8 +6,6 @@ A role-based interview practice app with private PDF resumes, resumable intervie
 
 [Watch the 65-second demo (MP4)](docs/media/interviewai-demo.mp4?raw=true) showing an interview answer, its follow-up, a previous-attempt comparison, and PDF download.
 
-[Scoring evidence and reproducible checks](docs/SCORING.md)
-
 - Open [the local sample report](http://localhost:5173/demo) after starting the frontend to explore a completed Python interview. The sample uses fictional answers and is marked **Demo mode**. It works without an account or API connection.
 - Run the full flow locally to show role and persona selection, a resumed interview, rubric-based feedback, and PDF export. [Five-minute walkthrough](docs/DEMO.md)
 - Review the [verification workflow](.github/workflows/verify.yml) and [recorded test evidence](docs/SELFTEST_REPORT.md).
@@ -18,10 +16,22 @@ A role-based interview practice app with private PDF resumes, resumable intervie
 flowchart LR
     Browser["React UI"] --> API["FastAPI"]
     API --> Graph["LangGraph interview flow"]
-    Graph --> Provider["Demo or OpenAI provider"]
+    Graph --> Provider["Demo, Gemini, or OpenAI"]
     API --> DB[("PostgreSQL")]
     API --> Files["Private resume and report files"]
 ```
+
+## Live AI scoring
+
+Google Gemini (`gemini-3.1-flash-lite`) scored three fictional answers to the same Python question about processing a CSV larger than RAM. These are weighted scores from the app's live rubric.
+
+| Answer | Score / 10 | Feedback from the run |
+| --- | ---: | --- |
+| Strong | 8.85 | Recognized streaming, malformed-row handling, and peak memory measurement. |
+| Average | 5.95 | Recognized the generator approach and flagged missing error handling and an underspecified correctness check. |
+| Weak | 1.75 | Flagged that loading the whole file violates the memory limit and that the answer omitted verification. |
+
+Demo mode uses synthetic scores and is labeled in the app. [Criterion scores, limitations, and benchmark command](docs/SCORING.md)
 
 ## Windows setup
 
@@ -67,9 +77,11 @@ New passwords require 12 characters. Existing accounts can continue signing in w
 | `JWT_SECRET` | Private random value of at least 32 bytes. Local setup generates it. |
 | `APP_ENV`, `CORS_ORIGINS` | Deployment environment and comma-separated allowed browser origins. |
 | `COOKIE_SECURE`, `COOKIE_SAMESITE`, `COOKIE_PATH` | Refresh cookie policy. Local defaults are `false`, `lax`, and `/auth`. |
-| `AI_MODE`, `OPENAI_API_KEY`, `OPENAI_MODEL` | Use `mock` for deterministic demo data. Set `openai` and your private key in `.env` for real AI, then restart the backend. |
+| `AI_MODE` | Use `mock` for Demo mode, or `gemini` or `openai` for live scoring. Restart the backend after changes. |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini backend credentials and model in the Git-ignored `.env`. The model defaults to `gemini-3.1-flash-lite`. |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | OpenAI backend credentials and model in the Git-ignored `.env`. |
 | `DATA_DIR`, `UPLOAD_DIR`, `REPORT_DIR`, `LOG_DIR` | Local base and overrides for private documents and logs. |
-| `MAX_QUESTIONS`, `MAX_AI_TOKENS` | Per-interview limits. OpenAI requests reserve input and maximum output budget before each attempt. |
+| `MAX_QUESTIONS`, `MAX_AI_TOKENS` | Per-interview limits. Live AI requests reserve input and maximum output budget before each attempt. |
 | `POSTGRES_PASSWORD` | Local setup or Compose PostgreSQL initialization. |
 | `VITE_API_URL` | Frontend API base URL. Defaults to `http://localhost:8000`; set this in the frontend build environment when deploying. |
 
@@ -166,7 +178,7 @@ $env:VITE_SPEECH_END_MS = '2000'
 .\scripts\run-dev.ps1 frontend
 ~~~
 
-Browser speech recognition and synthesis depend on browser and OS support. Voice and language settings apply to browser speech. The camera uses a local video stream. PDF resume extraction requires selectable text, a PDF of 5 MiB or less, and at most 30 pages. OCR and OpenAI speech are outside this release. OpenAI-mode contracts are tested with simulated provider responses. Production in-memory rate limits apply to one API process.
+Browser speech recognition and synthesis depend on browser and OS support. Voice and language settings apply to browser speech. The camera uses a local video stream. PDF resume extraction requires selectable text, a PDF of 5 MiB or less, and at most 30 pages. OCR and OpenAI speech are outside this release. Live Gemini scoring and the interview workflow were verified with fictional content. OpenAI contracts are covered by simulated responses. Live modes send relevant interview context, including answers and any selected resume details, to the chosen provider. Production in-memory rate limits apply to one API process.
 
 See [deployment instructions](docs/DEPLOYMENT.md) for Vercel with Railway or Render.
 

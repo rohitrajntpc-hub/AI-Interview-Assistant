@@ -7,6 +7,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+os.environ["AI_MODE"] = "mock"
 os.environ.setdefault("JWT_SECRET", "isolated-tests-secret-1234567890-abcdef")
 
 from app.database import get_db

@@ -27,3 +27,12 @@ def test_startup_validation_does_not_print_invalid_setting_input(monkeypatch):
         Settings(_env_file=None)
     assert "ai_mode" in str(failure.value)
     assert impossible_mode not in str(failure.value)
+
+
+def test_gemini_mode_requires_nonblank_key(monkeypatch):
+    monkeypatch.setenv("AI_MODE", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "   ")
+    with pytest.raises(ValidationError, match="GEMINI_API_KEY is required"):
+        Settings(_env_file=None)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-only")
+    assert Settings(_env_file=None).ai_mode == "gemini"

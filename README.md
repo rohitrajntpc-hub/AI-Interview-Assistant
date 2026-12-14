@@ -2,6 +2,23 @@
 
 A role-based interview practice app with private PDF resumes, resumable interviews, and downloadable feedback. Demo mode uses deterministic questions and sample scores. The dashboard, interview screens, report history, and PDFs identify demo evaluations.
 
+## See the project in five minutes
+
+- Open [the local sample report](http://localhost:5173/demo) after starting the frontend to explore a completed Python interview. The sample uses fictional answers and is marked **Demo mode**. It works without an account or API connection.
+- Run the full flow locally to show role and persona selection, a resumed interview, rubric-based feedback, and PDF export. [Five-minute walkthrough](docs/DEMO.md)
+- Review the [verification workflow](.github/workflows/verify.yml) and [recorded test evidence](docs/SELFTEST_REPORT.md).
+
+![Sample Python interview report](docs/images/sample-report.png)
+
+```mermaid
+flowchart LR
+    Browser["React UI"] --> API["FastAPI"]
+    API --> Graph["LangGraph interview flow"]
+    Graph --> Provider["Demo or OpenAI provider"]
+    API --> DB[("PostgreSQL")]
+    API --> Files["Private resume and report files"]
+```
+
 ## Windows setup
 
 Use PowerShell 7. The tested setup uses Node 24, Python 3.11, Git, and PostgreSQL 18. The current frontend toolchain needs Node 22.12+ or a supported newer LTS. All project files, application data, dependencies, logs, and package caches for the Windows setup live on D:.
@@ -118,7 +135,7 @@ Set-Location D:\AI-Interview-Assistant
 . .\scripts\env-dev.ps1
 Push-Location backend
 .\.venv\Scripts\python.exe -m alembic check
-.\.venv\Scripts\python.exe -m pytest -q --cov=app.services --cov-report=term-missing --cov-fail-under=80
+.\.venv\Scripts\python.exe -m pytest -q --cov=app.services --cov-report=term-missing --cov-fail-under=90
 Pop-Location
 Push-Location frontend
 npm.cmd run build
@@ -128,7 +145,7 @@ npm.cmd audit
 Pop-Location
 ```
 
-Playwright uses ports 5180 and 8010 and runs against the migrated local PostgreSQL database. It creates and removes a test account. PDF export uses ReportLab because the Windows WeasyPrint probe could not load `libgobject-2.0-0`. The automated accessibility checks cover the dashboard, live interview, and report on the browser flow.
+Playwright uses ports 5180 and 8010. Use a migrated local PostgreSQL test database for Playwright and the HTTP smoke test. When your project .env points to Neon or another hosted database, set a local test DATABASE_URL in the PowerShell process before starting these checks. It creates and removes a test account. PDF export uses ReportLab because the Windows WeasyPrint probe could not load `libgobject-2.0-0`. The automated accessibility checks cover the dashboard, live interview, and report on the browser flow.
 
 ### Live conversation
 
@@ -165,6 +182,3 @@ Run the read-only profile audit after setup to check common C: package caches an
 ```powershell
 .\scripts\check-c-drive.ps1 -Since $setupStarted
 ```
-#   A I - I n t e r v i e w - A s s i s t a n t  
- #   A I - I n t e r v i e w - A s s i s t a n t  
- 

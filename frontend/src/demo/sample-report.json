@@ -1,0 +1,167 @@
+{
+  "id": "sample",
+  "role": "Python",
+  "level": "Entry",
+  "difficulty": "Medium",
+  "duration": 10,
+  "status": "completed",
+  "resume_id": null,
+  "interviewer_persona_id": "maya",
+  "overall": 6.53,
+  "source": "mock",
+  "created_at": "2026-12-14T10:00:00Z",
+  "completed_at": null,
+  "answered_questions": 3,
+  "closing_message": "Thanks for practicing with me. Your feedback is ready to review. — Maya",
+  "summary": {
+    "metrics": {
+      "technical": 7.0,
+      "communication": 7.0,
+      "problem_solving": 6.33,
+      "confidence": 7.2
+    },
+    "strengths": [
+      "Example strength: a clear sequence of actions.",
+      "Example strength: a structured explanation of the approach."
+    ],
+    "weaknesses": [
+      "Example gap: the outcome is not quantified.",
+      "Example gap: the answer leaves edge cases unexplored."
+    ],
+    "learning_topics": [
+      "Measurable result",
+      "Personal contribution",
+      "Edge case testing",
+      "Trade-off analysis"
+    ],
+    "next_steps": [
+      "After saying “I built a Python CSV import tool and added”, practice the situation, task, action, result (STAR) structure.",
+      "After saying “A generator yields one item at a time. I”, practice stating one alternative and explaining when to choose it.",
+      "After saying “I'd test an empty file, a malformed row, and”, practice stating one alternative and explaining when to choose it."
+    ]
+  },
+  "questions": [
+    {
+      "position": 1,
+      "category": "intro",
+      "prompt": "Hi, I’m Maya, your AI interviewer. How are you feeling today? To start, tell me about yourself and what drew you to this role.",
+      "answer": "I built a Python CSV import tool and added validation to catch missing headers before writing to PostgreSQL.",
+      "mode": "text",
+      "evaluation": {
+        "source": "mock",
+        "rubric": "behavioral",
+        "overall": 6.2,
+        "confidence": 7.2,
+        "confidence_label": "estimated",
+        "assessment": {
+          "correct_answer_summary": "In a strong example, explain the situation and your responsibility, then describe your actions, the outcome, and what you learned.",
+          "missing_concepts": [
+            "Measurable result",
+            "Personal contribution"
+          ],
+          "strengths": [
+            "Example strength: a clear sequence of actions."
+          ],
+          "weaknesses": [
+            "Example gap: the outcome is not quantified."
+          ],
+          "suggestions": [
+            "After saying “I built a Python CSV import tool and added”, practice the situation, task, action, result (STAR) structure."
+          ],
+          "scores": {
+            "situation_context": 6.0,
+            "task_ownership": 6.0,
+            "action_quality": 7.0,
+            "result_evidence": 5.0,
+            "reflection": 6.0,
+            "communication": 7.0
+          }
+        }
+      }
+    },
+    {
+      "position": 2,
+      "category": "technical",
+      "prompt": "Explain how you would apply Python iterators and generators. Explain a trade-off.",
+      "answer": "A generator yields one item at a time. I would use it to stream CSV rows and keep memory use bounded.",
+      "mode": "text",
+      "evaluation": {
+        "source": "mock",
+        "rubric": "technical",
+        "overall": 6.7,
+        "confidence": 7.2,
+        "confidence_label": "estimated",
+        "assessment": {
+          "correct_answer_summary": "A strong technical answer explains the approach, establishes relevant assumptions, and connects trade-offs and test cases to the constraints.",
+          "missing_concepts": [
+            "Edge case testing",
+            "Trade-off analysis"
+          ],
+          "strengths": [
+            "Example strength: a structured explanation of the approach."
+          ],
+          "weaknesses": [
+            "Example gap: the answer leaves edge cases unexplored."
+          ],
+          "suggestions": [
+            "After saying “A generator yields one item at a time. I”, practice stating one alternative and explaining when to choose it."
+          ],
+          "scores": {
+            "technical_accuracy": 7.0,
+            "relevance": 7.0,
+            "communication": 7.0,
+            "problem_solving": 6.0,
+            "conceptual_understanding": 7.0,
+            "completeness": 6.0
+          }
+        }
+      }
+    },
+    {
+      "position": 3,
+      "category": "technical",
+      "prompt": "You mentioned “A generator yields one item at”. Can you walk me through a concrete example? Include Edge case testing.",
+      "answer": "I'd test an empty file, a malformed row, and a large input. I'd measure peak memory before and after the change.",
+      "mode": "text",
+      "evaluation": {
+        "source": "mock",
+        "rubric": "technical",
+        "overall": 6.7,
+        "confidence": 7.2,
+        "confidence_label": "estimated",
+        "assessment": {
+          "correct_answer_summary": "A strong technical answer explains the approach, establishes relevant assumptions, and connects trade-offs and test cases to the constraints.",
+          "missing_concepts": [
+            "Edge case testing",
+            "Trade-off analysis"
+          ],
+          "strengths": [
+            "Example strength: a structured explanation of the approach."
+          ],
+          "weaknesses": [
+            "Example gap: the answer leaves edge cases unexplored."
+          ],
+          "suggestions": [
+            "After saying “I'd test an empty file, a malformed row, and”, practice stating one alternative and explaining when to choose it."
+          ],
+          "scores": {
+            "technical_accuracy": 7.0,
+            "relevance": 7.0,
+            "communication": 7.0,
+            "problem_solving": 6.0,
+            "conceptual_understanding": 7.0,
+            "completeness": 6.0
+          }
+        }
+      }
+    },
+    {
+      "position": 4,
+      "category": "project",
+      "prompt": "Tell me about a project you worked on. Describe your own contribution.",
+      "answer": null,
+      "mode": null,
+      "evaluation": null
+    }
+  ]
+}

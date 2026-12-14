@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronDown, Download, Lightbulb, RotateCcw, Target, TrendingUp } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { DemoBadge, ErrorBox, Loading } from '../components/UI'
 import { api, errorText } from '../services/api'
@@ -11,7 +12,7 @@ type Assessment = {
   strengths: string[]; weaknesses: string[]; suggestions: string[]
 }
 type Evaluation = { source: 'mock' | 'openai'; rubric: string; overall: number; confidence: number; assessment: Assessment }
-type ReportData = Interview & {
+export type ReportData = Interview & {
   source: 'mock' | 'openai'; answered_questions: number; closing_message: string
   summary: { metrics: Record<Metric, number | null>; strengths: string[]; weaknesses: string[]; learning_topics: string[]; next_steps: string[] }
   questions: { position: number; category: string; prompt: string; answer: string | null; evaluation: Evaluation | null }[]
@@ -89,12 +90,25 @@ export function Report() {
         {regenerate.isPending ? 'Generating…' : 'Generate feedback'}</button>
     </div>
   </>
-  const report = query.data
+  return <>
+    {download.isError && <ErrorBox message={errorText(download.error)} retry={() => download.mutate()} />}
+    <ReportContent report={query.data} downloadAction={
+      <button className="button secondary" disabled={download.isPending} onClick={() => download.mutate()}>
+        <Download size={18} aria-hidden /> {download.isPending ? 'Preparing PDF…' : 'Download PDF'}</button>
+    } nextAction={
+      <Link className="button primary mt-4" to={'/interviews/new?retry=' + id}><RotateCcw size={17} aria-hidden /> Try Again</Link>
+    } />
+  </>
+}
+
+export function ReportContent({ report, downloadAction, nextAction, title = 'Interview Completed!' }: {
+  report: ReportData; downloadAction?: ReactNode; nextAction?: ReactNode; title?: string
+}) {
   const summary = report.summary
   return <div className="report-page">
     <section className="dashboard-hero completion-banner">
       <div><span className="completion-mark"><Check size={24} aria-hidden /></span>
-        <h1>Interview Completed!</h1><p>{report.role} · {report.level} · {report.difficulty}{report.completed_at ? ' · ' + formatDate(report.completed_at) : ''}</p>
+        <h1>{title}</h1><p>{report.role} · {report.level} · {report.difficulty}{report.completed_at ? ' · ' + formatDate(report.completed_at) : ''}</p>
         <p>{report.closing_message}</p>
         {report.source === 'mock' && <DemoBadge />}
       </div>
@@ -106,12 +120,8 @@ export function Report() {
         <span>Overall score</span>
       </div>
     </section>
-    {download.isError && <ErrorBox message={errorText(download.error)} retry={() => download.mutate()} />}
     <section className="card">
-      <div className="section-head report-section-head"><h2>Performance Overview</h2>
-        <button className="button secondary" disabled={download.isPending} onClick={() => download.mutate()}>
-          <Download size={18} aria-hidden /> {download.isPending ? 'Preparing PDF…' : 'Download PDF'}</button>
-      </div>
+      <div className="section-head report-section-head"><h2>Performance Overview</h2>{downloadAction}</div>
       {report.answered_questions === 0 && <p className="muted">No answers were submitted for scoring.</p>}
       <div className="score-rings">
         {rings.map(ring => {
@@ -140,7 +150,7 @@ export function Report() {
         <div><h3>Learning topics</h3><FeedbackList items={summary.learning_topics} empty="No learning topics were recorded." /></div>
         <div><h3>Practice suggestions</h3><FeedbackList items={summary.next_steps} empty="Complete another session to get practice suggestions." /></div>
       </div>
-      <Link className="button primary mt-4" to={'/interviews/new?retry=' + id}><RotateCcw size={17} aria-hidden /> Try Again</Link>
+      {nextAction}
     </section>
   </div>
 }

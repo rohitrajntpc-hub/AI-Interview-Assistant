@@ -1,0 +1,72 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: interview
+          POSTGRES_PASSWORD: disposable-ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d interview"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      APP_ENV: test
+      AI_MODE: mock
+      DATABASE_URL: postgresql+psycopg://postgres:disposable-ci-password@127.0.0.1:5432/interview
+      JWT_SECRET: disposable-local-ci-secret-1234567890
+      INTERVIEW_TEST_POSTGRES: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install and verify the backend
+        working-directory: backend
+        run: |
+          python -m venv .venv
+          source .venv/bin/activate
+          python -m pip install --upgrade 'pip>=26.2,<27' 'setuptools>=84.1,<85'
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+          python -m ruff check .
+          python -m mypy --explicit-package-bases --check-untyped-defs --ignore-missing-imports app
+          python -m alembic upgrade head
+          python -m alembic check
+          python -m pytest -q --cov=app.services --cov-report=term-missing --cov-fail-under=90
+          python -m checks.http_smoke "${RUNNER_TEMP}/interview-http.log"
+          python -m pip_audit --local --progress-spinner off
+      - name: Install and verify the frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npx --no-install eslint .
+          npm test
+          npm run build
+          npm audit
+      - name: Check browser flows and accessibility
+        working-directory: frontend
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          npm run e2e

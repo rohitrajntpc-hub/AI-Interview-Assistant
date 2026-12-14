@@ -57,6 +57,11 @@ button:disabled { opacity: .6; cursor: wait; }
 label { display: grid; gap: 6px; font-size: .94rem; font-weight: 650; }
 input, select, textarea { width: 100%; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; min-height: 44px; padding: 10px 12px; }
 .auth-page { min-height: 100dvh; display: grid; place-items: center; padding: 22px; }
+.session-state { display: grid; gap: 12px; justify-items: center; }
+.sample-page { width: min(1080px, 100%); margin-inline: auto; padding: clamp(16px, 4vw, 40px); }
+.sample-page header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.sample-page .brand-ai { color: var(--accent); }
+.sample-intro { margin-bottom: 16px; }
 .auth-card { width: min(100%, 420px); padding: clamp(20px,5vw,36px); }
 .auth-card .brand { margin-bottom: 27px; }
 .auth-card p { margin: 10px 0 20px; }

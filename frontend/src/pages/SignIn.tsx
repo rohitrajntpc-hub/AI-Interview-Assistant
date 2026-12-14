@@ -52,6 +52,7 @@ export function SignIn({ mode }: { mode: 'login' | 'register' }) {
         <button className="button primary" disabled={pending}>{pending ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</button>
       </form>}
       <p className="auth-switch">{register ? 'Already registered?' : 'New to InterviewAI?'} <Link state={state} to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create an account'}</Link></p>
+      <p className="auth-switch"><Link to="/demo">View a sample report</Link></p>
     </section>
   </main>
 }

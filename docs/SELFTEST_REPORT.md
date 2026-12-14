@@ -88,3 +88,14 @@ Full verification ran with the SelfTest label signup-streaming. All 12 commands 
 - Newly generated screenshots cover the seven requested screens at 360, 768 and 1280 px. Visual review confirmed the question and response controls moved above the transcript, the tablet stepper stays beside the card, and the completion banner and score rings remain visible. The design/reference.png file was absent, so differences against the reference remain unknown.
 - Live OpenAI not verified. The project .env had no API key and there were zero live calls.
 - Raw logs, the C: audit and the 33 screenshots are under data/logs/selftest/signup-streaming.
+
+## Placement portfolio verification
+
+The full Windows self-test ran against the local PostgreSQL cluster with Demo mode enabled. The Fly liveness probe timed out separately. The project also has a GitHub Actions workflow that uses a disposable PostgreSQL service. The hosted workflow still needs its first run.
+
+| Round | Result |
+| --- | --- |
+| placement-portfolio | 4 existing browser flows passed. The new sample-report test detected sub-AA contrast in the brand text. |
+| placement-verified | All 12 checks passed. 33 pytest tests at 94.66% service coverage, 15 Vitest tests, 5 Playwright tests, and zero axe violations in the checked states. |
+
+The public sample uses a report generated from fictional answers with the mock provider and an isolated test database. Playwright confirmed that it renders with API calls blocked and checks it at 360, 768 and 1280 px.
